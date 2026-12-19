@@ -4,7 +4,7 @@ RepoLens is a command-line tool that reads the source code of a Python or Java p
 
 ## Status
 
-Early development. Phases 1 and 2 work: scan Python projects to JSON and report import cycles. Not stable yet.
+Early development. Phases 1 to 3 work: scan Python and Java projects to JSON and report dependency cycles. Not stable yet.
 
 ## Usage
 
@@ -13,6 +13,8 @@ RepoLens is not on PyPI yet. Install it from a clone of this repository (Python 
 ```bash
 pip install -e .
 ```
+
+This also installs `tree-sitter` and `tree-sitter-java`, which RepoLens uses to read Java code. You do not need a JDK.
 
 Scan the project in the current folder and write the result to `graph.json`:
 
@@ -59,7 +61,29 @@ The JSON lists the modules, every import with the file and line it came from (`e
 }
 ```
 
-Each import is classified as `local`, `stdlib`, `external` or `unresolved`. Only local imports can form a cycle.
+Each import is classified as `local`, `stdlib`, `external` or `unresolved`. Only local dependencies can form a cycle.
+
+### Java
+
+Java files are scanned by the same command. Every `.java` file is a module, named after its package and file name, for example `com.shop.order.Order`.
+
+Java classes can use other classes of their own package without an import. RepoLens finds these uses in the code and reports them as edges of kind `same_package`:
+
+```text
+{
+  "classification": "local",
+  "evidence": {
+    "file": "src/main/java/com/shop/order/Order.java",
+    "line": 6,
+    "text": "private List<OrderLine> lines;"
+  },
+  "kind": "same_package",
+  "source": "com.shop.order.Order",
+  "target": "com.shop.order.OrderLine"
+}
+```
+
+Classes in one package often use each other, so expect more cycles in Java projects than in Python projects.
 
 ## What RepoLens will not do
 
@@ -72,7 +96,8 @@ Each import is classified as `local`, `stdlib`, `external` or `unresolved`. Only
 
 - For a file with a syntax error, the reported line number can differ between Python versions, because newer versions of Python report some syntax errors on a different line.
 - Test helper imports that rely on pytest's `sys.path` (for example `from helpers import x` inside `tests/`) show as `external`, because RepoLens only sees the source roots, not the paths pytest adds at run time.
-- Only Python is supported so far. Java is planned for Phase 3.
+- Java classes written with their full name in the code (`com.shop.Order o;`, without an import) are not found.
+- Java syntax that the parser does not know yet is reported as a `SyntaxError`, and that file gives no edges. Known cases are `import module ...;` (Java 25) and record patterns with a dotted name, such as `case Shape.Circle(var r)` (Java 21).
 
 ## License
 

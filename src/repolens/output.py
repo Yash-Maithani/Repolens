@@ -50,8 +50,9 @@ def _module_key(m: Module) -> tuple:
 
 
 def _cycle_key(c: Cycle) -> tuple:
-    # Cycles never share a module, so the first module id is unique.
-    return c.modules
+    # Cycles of one language never share a module. A Python and a Java cycle
+    # could have the same ids, so the edges (with their files) break the tie.
+    return (c.modules, [edge_sort_key(e) for e in c.edges])
 
 
 def _observation_key(o: Observation) -> tuple:

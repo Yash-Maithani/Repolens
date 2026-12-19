@@ -39,6 +39,13 @@ def test_java_25_module_import_is_an_error() -> None:
     assert error_line("import module java.base;\nclass A {}\n") == 1
 
 
+def test_dotted_record_pattern_is_an_error() -> None:
+    # Known limitation too: valid Java 21, but the grammar only knows simple names here.
+    source = "class A { int m(Object o) { return switch (o) { case %s(var r) -> 1; default -> 0; }; } }"
+    assert error_line(source % "Circle") is None
+    assert error_line(source % "Shape.Circle") == 1
+
+
 def test_deeply_nested_code_does_not_hit_the_recursion_limit() -> None:
     nested = "(" * 3000 + "1" + ")" * 3000
     assert error_line("class A {\n int x = " + nested + ";\n int = ;\n}\n") is not None

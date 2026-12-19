@@ -1,0 +1,178 @@
+{
+  "cycles": [
+    {
+      "edges": [
+        {
+          "classification": "local",
+          "evidence": {
+            "file": "src/main/java/com/shop/order/Order.java",
+            "line": 6,
+            "text": "private List<OrderLine> lines;"
+          },
+          "kind": "same_package",
+          "source": "com.shop.order.Order",
+          "target": "com.shop.order.OrderLine"
+        },
+        {
+          "classification": "local",
+          "evidence": {
+            "file": "src/main/java/com/shop/order/OrderLine.java",
+            "line": 4,
+            "text": "Order order;"
+          },
+          "kind": "same_package",
+          "source": "com.shop.order.OrderLine",
+          "target": "com.shop.order.Order"
+        }
+      ],
+      "modules": [
+        "com.shop.order.Order",
+        "com.shop.order.OrderLine"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "classification": "local",
+      "evidence": {
+        "file": "src/main/java/com/shop/app/OrderController.java",
+        "line": 3,
+        "text": "import com.shop.model.*;"
+      },
+      "kind": "import",
+      "source": "com.shop.app.OrderController",
+      "target": "com.shop.model.User"
+    },
+    {
+      "classification": "unresolved",
+      "evidence": {
+        "file": "src/main/java/com/shop/app/OrderController.java",
+        "line": 4,
+        "text": "import com.shop.order.Missing;"
+      },
+      "kind": "import",
+      "source": "com.shop.app.OrderController",
+      "target": "com.shop.order.Missing"
+    },
+    {
+      "classification": "local",
+      "evidence": {
+        "file": "src/main/java/com/shop/app/OrderController.java",
+        "line": 5,
+        "text": "import com.shop.order.Order;"
+      },
+      "kind": "import",
+      "source": "com.shop.app.OrderController",
+      "target": "com.shop.order.Order"
+    },
+    {
+      "classification": "external",
+      "evidence": {
+        "file": "src/main/java/com/shop/app/OrderController.java",
+        "line": 6,
+        "text": "import org.slf4j.Logger;"
+      },
+      "kind": "import",
+      "source": "com.shop.app.OrderController",
+      "target": "org.slf4j.Logger"
+    },
+    {
+      "classification": "local",
+      "evidence": {
+        "file": "src/main/java/com/shop/order/Order.java",
+        "line": 6,
+        "text": "private List<OrderLine> lines;"
+      },
+      "kind": "same_package",
+      "source": "com.shop.order.Order",
+      "target": "com.shop.order.OrderLine"
+    },
+    {
+      "classification": "stdlib",
+      "evidence": {
+        "file": "src/main/java/com/shop/order/Order.java",
+        "line": 3,
+        "text": "import java.util.List;"
+      },
+      "kind": "import",
+      "source": "com.shop.order.Order",
+      "target": "java.util.List"
+    },
+    {
+      "classification": "local",
+      "evidence": {
+        "file": "src/main/java/com/shop/order/OrderLine.java",
+        "line": 4,
+        "text": "Order order;"
+      },
+      "kind": "same_package",
+      "source": "com.shop.order.OrderLine",
+      "target": "com.shop.order.Order"
+    },
+    {
+      "classification": "stdlib",
+      "evidence": {
+        "file": "scripts/report.py",
+        "line": 1,
+        "text": "import os"
+      },
+      "kind": "import",
+      "source": "scripts.report",
+      "target": "os"
+    }
+  ],
+  "errors": [
+    {
+      "file": "src/main/java/com/shop/app/Broken.java",
+      "line": 4,
+      "type": "SyntaxError"
+    }
+  ],
+  "language_roots": {
+    "java": [
+      "src/main/java"
+    ],
+    "python": [
+      "."
+    ]
+  },
+  "modules": [
+    {
+      "id": "com.shop.app.Broken",
+      "language": "java",
+      "path": "src/main/java/com/shop/app/Broken.java"
+    },
+    {
+      "id": "com.shop.app.OrderController",
+      "language": "java",
+      "path": "src/main/java/com/shop/app/OrderController.java"
+    },
+    {
+      "id": "com.shop.model.Unused",
+      "language": "java",
+      "path": "src/main/java/com/shop/model/Unused.java"
+    },
+    {
+      "id": "com.shop.model.User",
+      "language": "java",
+      "path": "src/main/java/com/shop/model/User.java"
+    },
+    {
+      "id": "com.shop.order.Order",
+      "language": "java",
+      "path": "src/main/java/com/shop/order/Order.java"
+    },
+    {
+      "id": "com.shop.order.OrderLine",
+      "language": "java",
+      "path": "src/main/java/com/shop/order/OrderLine.java"
+    },
+    {
+      "id": "scripts.report",
+      "language": "python",
+      "path": "scripts/report.py"
+    }
+  ],
+  "observations": [],
+  "schema_version": 2
+}

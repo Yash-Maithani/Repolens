@@ -26,13 +26,13 @@ Every requirement has a label:
 
 ## 4. Commands
 
-### Phase 1
+### Phases 1 to 3
 
 - [C] `repolens scan <path> [-o FILE] [--exclude PATTERN]...`
   - Scans the project at `<path>` and writes the JSON output (section 8).
   - Without `-o`, the JSON goes to standard output.
   - With `-o FILE`, the JSON goes to FILE.
-  - `--exclude PATTERN` can be given many times. A `.py` file is skipped if its repo-relative POSIX path matches any pattern, using `fnmatch` rules with case-sensitive matching on every machine. `*` also matches `/`, so `--exclude "tests/fixtures/*"` skips everything below `tests/fixtures`. Excluded files are not modules: they are removed before source roots are detected and are never read. The same inputs (files and patterns, in any order) always give byte-identical output.
+  - `--exclude PATTERN` can be given many times. A `.py` or `.java` file is skipped if its repo-relative POSIX path matches any pattern, using `fnmatch` rules with case-sensitive matching on every machine. `*` also matches `/`, so `--exclude "tests/fixtures/*"` skips everything below `tests/fixtures`. Excluded files are not modules: they are removed before source roots are detected and are never read. The same inputs (files and patterns, in any order) always give byte-identical output.
 
 ### Future
 
@@ -65,7 +65,7 @@ Every requirement has a label:
 | EdgeKind | `import`, `same_package`, `dynamic` |
 | ImportClass | `local`, `stdlib`, `external`, `unresolved` |
 
-- [C] Python module id is the dotted module name, for example `app.auth.service`.
+- [C] Python module id is the dotted module name, for example `app.auth.service`. Java module ids are described in section 7b.
 - [C] `path` is repo-relative and uses POSIX `/` separators.
 - [C] A package's `__init__.py` gets the package's id. Example: `app/auth/__init__.py` has id `app.auth`.
 - [C] Module ids are relative to a source root. A file's id comes from the LONGEST root that contains it. Example: with roots `["src", "."]`, `src/mypkg/x.py` has id `mypkg.x` and `tests/test_x.py` has id `tests.test_x`.
@@ -75,7 +75,7 @@ Every requirement has a label:
 - [C] `Edge.source` and `Edge.target` are module ids. For `stdlib`, `external` and `unresolved` targets, there is no local module to point to, so the target is the dotted name from the import (see section 7 for from-imports).
 - [C] `Evidence.file` is the repo-relative POSIX path of the importing file.
 - [C] `Evidence.line` is the first line of the statement (`lineno`). `Evidence.text` is the full statement from `ast.get_source_segment`, with every run of whitespace collapsed to one space.
-- [C] `language` is the lowercase string `python` (later `java`).
+- [C] `language` is the lowercase string `python` or `java`.
 
 ## 6. Python import classification
 
@@ -109,17 +109,60 @@ Every requirement has a label:
 - [C] Edges that are identical in every field are removed, so each appears once.
 - [C] The resolver's signature is `resolve(importer: Module, module: str | None, names: list[str], level: int, known_modules: collections.abc.Set[str]) -> list[tuple[str, ImportClass]]`. `known_modules` may be a `set` or a `frozenset`.
 
+## 7b. Java rules
+
+[C] Java files are parsed with Tree-sitter (`tree-sitter` and `tree-sitter-java`, pinned to exact versions so every machine gets the same output).
+
+### Files and modules
+
+- [C] Every `.java` file is scanned, except `module-info.java`. `package-info.java` is a normal module.
+- [C] One file is one module. Its id is the `package` declaration plus the file name. Example: `src/main/java/com/shop/Order.java` with `package com.shop;` has id `com.shop.Order`. A file without a package declaration has its file name as id.
+- [C] If two files have the same id, the first path in sorted order is the module. Each other file is not analysed and goes into `errors` as `{file, line: null, type: "DuplicateModule"}`.
+- [C] `language_roots.java` lists the source roots, sorted. A file's root is its folder without the package part (`src/main/java` in the example). Roots are information only; resolution does not use them.
+- [C] A file whose folder does not end with its package gives an Observation with reason `package does not match folder`. Its line and text are those of the package declaration.
+- [C] A file with a syntax error is a module, but gives no edges. It goes into `errors` as `SyntaxError` with the line of the first error. Other files can still import its classes.
+- [A] Files are read as UTF-8. A file that is not valid UTF-8 is handled the same way, as `UnicodeDecodeError` with line null. A file that cannot be read at all is only listed in `errors` as `OSError`: without its package declaration it has no id.
+
+### Imports
+
+- [C] The target of a local import is the module (file) that declares the class. A nested class belongs to the file of its outer class.
+
+| Import | Target |
+| --- | --- |
+| `import com.shop.Order;` | `com.shop.Order` |
+| `import com.shop.Order.Line;` | `com.shop.Order` |
+| `import static com.shop.Money.round;` | `com.shop.Money` |
+| `import static com.shop.Money.*;` | `com.shop.Money` |
+| `import java.util.*;` | `java.util` |
+
+- [C] Classification, first match wins:
+  1. `local`: the name, or the start of it, is a top-level class in the repository.
+  2. `unresolved`: the package is in the repository, but the class is not.
+  3. `stdlib`: the package is in the frozen JDK list `src/repolens/java/jdk_packages.py`, the union of Java 8, 11, 17, 21 and 25. The installed JDK is never used.
+  4. `external`: everything else.
+- [A] For rules 2 to 4, the package ends before the first part that starts with an upper case letter.
+- [C] A wildcard import of a package in the repository gives one `import` edge for each file whose classes are used. The evidence is the import statement. If no class of the package is used, there is no edge.
+- [C] An import that points to the importing file itself gives no edge.
+
+### Same-package references
+
+- [C] A `same_package` edge is made when a file uses the name of a top-level class that another file of the same package declares.
+- [C] A use is: the name as a type, `N.method()`, `N.CONST`, `N::method`, or `@N`. Comments and strings are not code.
+- [C] There is no edge if the file declares a class or type parameter with that name, or imports that name. This is the order Java uses: own classes, imports by name, same package, wildcard imports.
+- [A] A class or type parameter that the file declares counts for the whole file, not only where Java has it in scope.
+- [C] There is at most one `same_package` edge from one file to another. The evidence is the first source line that uses the name, with whitespace collapsed.
+
 ## 8. JSON output v2
 
 - [C] Top-level keys: `schema_version`, `language_roots`, `modules`, `edges`, `observations`, `errors`, `cycles`.
 - [C] `schema_version` is the integer `2`. Version 1 had no `cycles` key.
-- [C] `language_roots` maps a language to its list of roots in resolution order, for example `{"python": ["src", "."]}`.
+- [C] `language_roots` maps a language to its list of roots in resolution order, for example `{"python": ["src", "."]}`. A language is listed only if the scan found modules of it. Java roots: see section 7b.
 - [C] `modules` are sorted by `id`.
 - [C] `edges` are sorted by `(source, target, kind, evidence.line)`.
 - [C] `observations` are sorted by `(file, line, reason)`.
-- [C] Each entry in `errors` has `file`, `line` (or null) and `type` (for example `SyntaxError`, `UnicodeDecodeError` or `ShadowedModule`). The error message is never stored, because it changes between Python versions. Errors are sorted by `(file, line, type)`.
+- [C] Each entry in `errors` has `file`, `line` (or null) and `type` (for example `SyntaxError`, `UnicodeDecodeError`, `ShadowedModule` or `DuplicateModule`). The error message is never stored, because it changes between Python versions. Errors are sorted by `(file, line, type)`.
 - [C] No string value in the output contains a backslash. This is checked on the decoded JSON values: in the raw JSON text, a double quote inside evidence text is written as `\"`, and that backslash is only JSON escaping.
-- [C] Graph (Phase 2): a directed graph built only from edges with classification `local` and kind `import` or `same_package`. Dynamic, stdlib, external and unresolved edges are never part of it, because a cycle is an architecture rule and only resolved dependencies count for rules.
+- [C] Graph (Phase 2): a directed graph built only from edges with classification `local` and kind `import` or `same_package`. Dynamic, stdlib, external and unresolved edges are never part of it, because a cycle is an architecture rule and only resolved dependencies count for rules. Python and Java each have their own graph, so a Python module and a Java class with the same id are never mixed up.
 - [C] Cycle: a strongly connected component of that graph with more than one module, or a single module that imports itself. Components are found with Tarjan's algorithm, written iteratively (no recursion) so large repositories cannot hit Python's recursion limit.
 - [C] Each entry in `cycles` is `{"modules": [...], "edges": [...]}`: the sorted module ids of the cycle, and the graph edges whose source and target are both in the cycle, sorted like `edges`. The `cycles` list is sorted by each cycle's first module id.
 - [C] The text is produced with `json.dumps(sort_keys=True, indent=2, ensure_ascii=False)` plus a trailing newline.
@@ -211,7 +254,7 @@ Keys appear in alphabetical order because of `sort_keys=True`.
 | --- | --- | --- |
 | 1 | Scanner, Python AST imports and resolution, deterministic JSON | [C] |
 | 2 | Dependency graph and cycle detection | [C] |
-| 3 | Java with Tree-sitter, including same-package references | [F] |
+| 3 | Java with Tree-sitter, including same-package references | [C] |
 | 4 | YAML layers and architecture rules | [F] |
 | 5 | `check` command, baseline with fingerprints (rule + source + target + edge kind, never line numbers), GitHub Action | [F] |
 | 6 | Self-contained HTML report | [F] |
@@ -270,10 +313,26 @@ Keys appear in alphabetical order because of `sort_keys=True`.
 - scanning twice gives byte-identical JSON including cycles
 - one fixture project with a real cycle, end to end through the CLI
 
+## 10c. Phase 3 acceptance criteria
+
+[C] Phase 3 is done when all of these tests pass with `pytest -q`:
+
+- Parser (`tests/test_java_parser.py`): valid code has no error; the line of the first syntax error is found.
+- Modules (`tests/test_java_modules.py`): ids, roots, duplicate ids, folder mismatch, skipped files, and files that are broken, not UTF-8 or unreadable.
+- Imports (`tests/test_java_imports.py`): every import form in section 7b, and all four classifications.
+- Same package (`tests/test_java_same_package.py`): every way to use a class is found; comments, strings, own classes and type parameters give no edge; imports by name win over the same package, which wins over wildcard imports; two classes that use each other are a cycle.
+- Both languages (`tests/test_scan.py`): a project with Python and Java gives exactly the expected JSON through the CLI; equal ids in two languages never make a cycle.
+
 ## 11. Open questions
 
-None open. All earlier questions were answered by the owner and are logged in PROGRESS.md (D7 to D19, D32 to D38).
+- [A] Section 8 says no string value contains a backslash. Evidence text breaks this when the source line itself has one, for example `Order.of("a\n")` in Java or a line continued with `\` in Python. RepoLens keeps the source text as it is. Proposed: limit the rule to paths and ids.
+
+All earlier questions were answered by the owner and are logged in PROGRESS.md (D7 to D19, D32 to D38).
 
 ## 12. Known limitations
 
 - [C] SyntaxError line numbers can differ between Python versions for some errors, because the Python parser keeps improving its error reporting. `errors[].line` for a `SyntaxError` is therefore not fully version-independent. The test uses a simple case where all supported versions agree.
+- [C] Java classes written with their full name in the code and without an import (`com.shop.Order o;`) give no edge. `Class.forName("...")` gives no `dynamic` edge.
+- [C] `import module java.base;` (Java 25) is not known to the pinned grammar. It is reported as a `SyntaxError`, so that file gives no edges.
+- [A] The same happens with a record pattern that has a dotted name, such as `case Shape.Circle(var r)` (Java 21). This was found while implementing.
+- [A] A Java dependency that the source never names is not found, for example the type of `a.b()` in `a.b().c()`.

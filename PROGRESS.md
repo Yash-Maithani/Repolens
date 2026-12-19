@@ -6,9 +6,9 @@ Status words: Planned, In progress, Implemented, Tested, Released.
 
 Phase 3: Java with Tree-sitter, including same-package references.
 
-Status: In progress
+Status: Tested
 
-Note: Phases 1 and 2 are Tested.
+Note: Phases 1 and 2 are also Tested.
 
 ## Phase status
 
@@ -16,7 +16,7 @@ Note: Phases 1 and 2 are Tested.
 | --- | --- | --- |
 | 1 | Scanner, Python AST imports and resolution, deterministic JSON | Tested |
 | 2 | Dependency graph and cycle detection | Tested |
-| 3 | Java with Tree-sitter, including same-package references | In progress |
+| 3 | Java with Tree-sitter, including same-package references | Tested |
 | 4 | YAML layers and architecture rules | Planned |
 | 5 | `check` command, baseline with fingerprints, GitHub Action | Planned |
 | 6 | Self-contained HTML report | Planned |
@@ -87,6 +87,8 @@ Note: Phases 1 and 2 are Tested.
 | D59 | Owner decision: a `same_package` edge is made when a file uses the name of a class from another file of its package: as a type, or in `N.method()`, `N.CONST`, `@N`, `N::m`. Same order as Java (JLS 6.4.1): own classes, imports by name, same package, wildcard imports. One edge per pair of files; the evidence is the first source line with the name. While implementing: names inside the file's own classes and type parameters are excluded for the whole file, not only where they are in scope. | Same-package classes need no import, so the use is the only trace. One edge per pair answers the question "does A depend on B" without hundreds of repeats. |
 | D60 | The JDK list (`java/jdk_packages.py`, 294 packages) is the union of Java 8, 11, 17, 21 and 25. Different from the approved plan: 8, 11 and 17 come from `lib/ct.sym` of JDK 21 and 21 from its module exports, not from the API docs web pages. Only the packages added in 22 to 25 come from the official docs ("New API" page). | Reading the long web pages failed. `ct.sym` is the file `javac --release 8` itself uses, so it is exact and can be read by a script. It also covers JDK packages that the docs leave out, such as `sun.misc`. |
 | D61 | Owner decision: a Java import that points to the importing file itself gives no edge. | A file always sees its own classes. Otherwise it would be reported as a cycle with itself (D44). |
+| D62 | Owner decision: `scan.py` joins the Python and the Java result. Each language has its own graph and cycles, which replaces the idea in D46 of one shared graph. `language_roots` lists a language only if the scan found modules of it. The schema version stays 2. | Python and Java cannot import each other, and equal ids in both languages could otherwise look like a cycle. No JSON key was added, and the output for Python projects does not change. |
+| D63 | Owner decision: not in Phase 3: `Class.forName("...")` as a dynamic edge, classes written with their full name without an import, and Java 25 `import module`. | Keeps the phase small. They are listed as known limitations in SPEC.md section 12. |
 
 ## Verification log
 
@@ -99,3 +101,7 @@ Note: Phases 1 and 2 are Tested.
 | 2026-11-06 | `pytest -q` (Python 3.11.9, Windows), after Phase 2 | 89 passed. The 5000-module chain and ring tests take about 0.03 s each. |
 | 2026-11-06 | Tarjan cross-check (scratch script, not committed): 500 random graphs compared with a brute-force reachability method | All 500 matched. |
 | 2026-11-06 | `repolens scan .` on this repository, schema 2 | Exit 0. 45 modules, 120 edges, 0 cycles. |
+| 2026-12-19 | `pytest -q` (Python 3.11.9, Windows), after Phase 3 | 180 passed. No existing test was changed. |
+| 2026-12-19 | Java parser on the JDK 21 sources (`src.zip`, 15356 files; scratch script, not committed) | 0 files with a wrongly reported syntax error. |
+| 2026-12-19 | Java edges compared with `jdeps`, which reads the compiled classes (5 JDK modules, 709 files; scratch script, not committed) | `jdeps` lists 4754 dependencies inside the modules and RepoLens finds 4419 of them. Of the 335 others, 290 have a class name that the source never writes, 36 are written after a dot (mostly full names, see SPEC.md section 12), and 9 are a different class with the same short name. 81 extra edges: those looked at are real uses that the compiler drops (constants, annotations, unused imports). |
+| 2026-12-19 | `repolens scan . --exclude "tests/fixtures/*"` on this repository | Exit 0. 36 modules, 0 cycles, 0 errors, 0 unresolved. |
