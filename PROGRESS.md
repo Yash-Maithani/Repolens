@@ -4,11 +4,11 @@ Status words: Planned, In progress, Implemented, Tested, Released.
 
 ## Current milestone
 
-Phase 2: Dependency graph and cycle detection.
+Phase 3: Java with Tree-sitter, including same-package references.
 
-Status: Tested
+Status: In progress
 
-Note: Phase 1 is also Tested: `resolve()` is implemented (D39) and all tests pass.
+Note: Phases 1 and 2 are Tested.
 
 ## Phase status
 
@@ -16,7 +16,7 @@ Note: Phase 1 is also Tested: `resolve()` is implemented (D39) and all tests pas
 | --- | --- | --- |
 | 1 | Scanner, Python AST imports and resolution, deterministic JSON | Tested |
 | 2 | Dependency graph and cycle detection | Tested |
-| 3 | Java with Tree-sitter, including same-package references | Planned |
+| 3 | Java with Tree-sitter, including same-package references | In progress |
 | 4 | YAML layers and architecture rules | Planned |
 | 5 | `check` command, baseline with fingerprints, GitHub Action | Planned |
 | 6 | Self-contained HTML report | Planned |
@@ -77,6 +77,7 @@ Note: Phase 1 is also Tested: `resolve()` is implemented (D39) and all tests pas
 | D49 | Owner decision: `resolve()` types `known_modules` as `collections.abc.Set[str]` instead of `set[str]`. | The analyzer passes a frozenset (D40). `Set` is the read-only set type that both `set` and `frozenset` satisfy, so a type checker accepts both. |
 | D50 | Owner decision: `scan --exclude PATTERN`, repeatable, matched with fnmatch against the repo-relative POSIX path. `*` also matches `/`. Excluded files are not modules. | Lets users skip nested sample projects such as `tests/fixtures`. |
 | D51 | Exclusion uses `fnmatch.fnmatchcase` (case-sensitive everywhere), and runs right after the file walk, before source root detection. So `--exclude "src/*"` also stops `src` from being a root. | `fnmatch.fnmatch` ignores case on Windows only, which would make output depend on the machine. Excluding first means excluded files have no effect at all. |
+| D52 | Owner decision: Java is parsed with two new required dependencies, pinned to exact versions: `tree-sitter==0.26.1` and `tree-sitter-java==0.23.5`. | The standard library has no Java parser. Both are MIT, have no other dependencies, and have prebuilt wheels for Windows, Linux and macOS. Exact pins keep the output the same on every machine. 0.26.1 is the newest `tree-sitter` that supports Python 3.10. Rejected: an optional extra (the output would depend on what is installed) and an own tokenizer (less precise, no syntax errors). |
 
 ## Verification log
 

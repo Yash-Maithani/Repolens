@@ -10,6 +10,12 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Yash-Maithani" }]
+# Exact versions on purpose: a different grammar can give a different syntax
+# tree, and RepoLens output must be the same on every machine (PROGRESS.md D52).
+dependencies = [
+    "tree-sitter==0.26.1",
+    "tree-sitter-java==0.23.5",
+]
 
 [project.scripts]
 repolens = "repolens.cli:main"
