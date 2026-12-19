@@ -5,9 +5,15 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
+from repolens.graph import find_cycles
 from repolens.java.extractor import JavaFile, extract_file
 from repolens.java.modules import LANGUAGE, describe_roots, pick_modules
-from repolens.java.resolver import build_index, is_local_package_wildcard, resolve_import
+from repolens.java.resolver import (
+    build_index,
+    is_local_package_wildcard,
+    resolve_import,
+    resolve_uses,
+)
 from repolens.model import Edge, EdgeKind, FileError, ImportClass, ScanResult
 from repolens.scanner import remove_excluded, scan_java_files
 
@@ -42,11 +48,12 @@ def analyze(repo_root: Path, exclude: Iterable[str] = ()) -> ScanResult:
             continue  # a broken file stays a module but gives no edges (D58)
         for imp in file.imports:
             if is_local_package_wildcard(imp, index):
-                continue
+                continue  # resolve_uses finds out which classes it is used for
             target, classification = resolve_import(imp, index)
             if classification is ImportClass.LOCAL and target == module.id:
                 continue  # a file always sees its own classes (D61)
             edges.add(Edge(module.id, target, EdgeKind.IMPORT, classification, imp.evidence))
+        edges.update(resolve_uses(module, file, index))
 
     return ScanResult(
         language_roots={LANGUAGE: roots},
@@ -54,4 +61,5 @@ def analyze(repo_root: Path, exclude: Iterable[str] = ()) -> ScanResult:
         edges=list(edges),
         observations=observations,
         errors=errors,
+        cycles=find_cycles(edges),
     )

@@ -8,6 +8,8 @@ What is read:
 - the names of the top-level types (class, interface, enum, record,
   annotation)
 - every import statement
+- every class name the code uses, for example `Order` in `Order o;`. Classes
+  of the same package need no import, so this is the only trace they leave.
 """
 
 from __future__ import annotations
@@ -15,9 +17,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from tree_sitter import Node
+from tree_sitter import Node, Query, QueryCursor
 
-from repolens.java.parser import first_error_line, line_of, parse
+from repolens.java.parser import JAVA, first_error_line, line_of, parse
 from repolens.model import Evidence, FileError
 
 TYPE_DECLARATIONS = frozenset(
@@ -28,6 +30,40 @@ TYPE_DECLARATIONS = frozenset(
         "record_declaration",
         "annotation_type_declaration",
     }
+)
+
+# A query describes shapes to look for in the syntax tree. Tree-sitter finds
+# all of them in one fast pass, and returns the nodes marked with an @label.
+_NAMES = Query(
+    JAVA,
+    """
+    ; Names used as a type: Order o; new Order(); List<Order>; extends Order;
+    ; (Order) x; catch (Order e); Order.class ...
+    (type_identifier) @used
+    (record_pattern . (identifier) @used)           ; case Order(var id) ->
+
+    ; Names in front of a dot or "::". They can also be variables, but then
+    ; they are written in lower case and match no class.
+    (method_invocation object: (identifier) @used)  ; Order.create()
+    (field_access object: (identifier) @used)       ; Order.MAX
+    (method_reference . (identifier) @used)         ; Order::new
+
+    (annotation name: (identifier) @used)           ; @Order(1)
+    (marker_annotation name: (identifier) @used)    ; @Order
+
+    ; The Line in Order.Line belongs to Order. It is not a name of its own.
+    (scoped_type_identifier
+      [(type_identifier) (scoped_type_identifier) (generic_type)]
+      (type_identifier) @member)
+
+    ; Names this file declares itself, at any depth.
+    (class_declaration name: (identifier) @declared)
+    (interface_declaration name: (identifier) @declared)
+    (enum_declaration name: (identifier) @declared)
+    (record_declaration name: (identifier) @declared)
+    (annotation_type_declaration name: (identifier) @declared)
+    (type_parameter (type_identifier) @declared)    ; the T in class Box<T>
+    """,
 )
 
 
@@ -59,6 +95,9 @@ class JavaFile:
     package_evidence: Evidence | None = None
     types: tuple[str, ...] = ()  # names of the top-level types, in source order
     imports: tuple[JavaImport, ...] = ()
+    # Class names the code uses but does not declare, with the first line that
+    # uses each one, in order of appearance.
+    uses: tuple[tuple[str, Evidence], ...] = ()
     error: FileError | None = None
 
 
@@ -116,6 +155,7 @@ def extract_source(source: str, rel_path: str, error: FileError | None = None) -
         package_evidence=package_evidence,
         types=tuple(types),
         imports=tuple(imports),
+        uses=_used_names(root, source, rel_path) if error is None else (),
         error=error,
     )
 
@@ -128,6 +168,30 @@ def _import(node: Node, rel_path: str) -> JavaImport:
         wildcard="asterisk" in words,
         evidence=_statement_evidence(node, rel_path),
     )
+
+
+def _used_names(root: Node, source: str, rel_path: str) -> tuple[tuple[str, Evidence], ...]:
+    """Find every class name the file uses without declaring it.
+
+    The evidence is the first source line with that name. One line is enough:
+    the question is WHETHER a file depends on a class, not how often.
+    """
+    found = QueryCursor(_NAMES).captures(root)
+    declared = {_text(node) for node in found.get("declared", [])}
+    members = {node.start_byte for node in found.get("member", [])}
+    # Only "\n" ends a line for Tree-sitter. str.splitlines() would also split
+    # at other characters, and then the line numbers would not match.
+    lines = source.split("\n")
+
+    uses: dict[str, Evidence] = {}
+    # Tree-sitter does not promise an order, so sort by position in the file.
+    for node in sorted(found.get("used", []), key=lambda node: node.start_byte):
+        name = _text(node)
+        if name in uses or name in declared or node.start_byte in members:
+            continue
+        line = line_of(node)
+        uses[name] = Evidence(rel_path, line, " ".join(lines[line - 1].split()))
+    return tuple(uses.items())
 
 
 def _declared_name(declaration: Node) -> tuple[str, ...]:

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from repolens.java.extractor import JavaFile, JavaImport
 from repolens.java.jdk_packages import JDK_PACKAGES
 from repolens.java.modules import qualified
-from repolens.model import ImportClass, Module
+from repolens.model import Edge, EdgeKind, ImportClass, Module
 
 
 @dataclass(frozen=True)
@@ -102,3 +102,42 @@ def _package_part(parts: tuple[str, ...], names_a_package: bool) -> str:
         if part[:1].isupper():
             return ".".join(parts[:position])
     return ".".join(parts if names_a_package else parts[:-1])
+
+
+def resolve_uses(module: Module, file: JavaFile, index: JavaIndex) -> list[Edge]:
+    """Return the edges for class names that no import statement names.
+
+    When several classes share a name, Java picks one in a fixed order (Java
+    Language Specification 6.4.1). The same order is used here:
+    1. a class declared in this file   (already left out by the extractor)
+    2. a class imported by its name    (its import is already an edge)
+    3. a class of the same package     -> same_package edge
+    4. a class from a wildcard import  -> import edge, the import is the evidence
+
+    Names that match nothing here, such as String, give no edge.
+    """
+    imported_names = {imp.parts[-1] for imp in file.imports if not imp.wildcard}
+    wildcards = [imp for imp in file.imports if is_local_package_wildcard(imp, index)]
+
+    edges: list[Edge] = []
+    same_package: set[str] = set()  # targets that already have their edge
+    for name, evidence in file.uses:
+        if name in imported_names:
+            continue
+        target = index.types.get(qualified(file.package, name))
+        if target is not None:
+            # One edge per file, even if it declares two of the used classes.
+            # uses is in order of appearance, so the first line is kept.
+            if target != module.id and target not in same_package:
+                same_package.add(target)
+                edges.append(
+                    Edge(module.id, target, EdgeKind.SAME_PACKAGE, ImportClass.LOCAL, evidence)
+                )
+            continue
+        for imp in wildcards:
+            target = index.types.get(qualified(".".join(imp.parts), name))
+            if target is not None and target != module.id:
+                edges.append(
+                    Edge(module.id, target, EdgeKind.IMPORT, ImportClass.LOCAL, imp.evidence)
+                )
+    return edges
