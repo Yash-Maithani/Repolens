@@ -1,6 +1,6 @@
-"""Output: deterministic JSON, no backslashes, no absolute paths (SPEC.md section 8).
+"""Output: deterministic JSON, no backslashes in paths, no absolute paths (SPEC.md section 8).
 
-These tests use helpers.fake_resolve, so they do not depend on the owner's
+Most tests use helpers.fake_resolve, so they do not depend on the owner's
 resolve(). They check the JSON format, not the resolution.
 """
 
@@ -9,10 +9,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from helpers import FIXTURES, fake_resolve
+import pytest
+
+from helpers import FIXTURES, fake_resolve, write_files
 from repolens.model import Edge, EdgeKind, Evidence, FileError, ImportClass, ScanResult
 from repolens.output import to_json
 from repolens.python.analyzer import analyze
+from repolens.scan import scan
 
 PROJECT = FIXTURES / "imports_project"
 
@@ -27,25 +30,40 @@ def test_same_fixture_twice_is_byte_identical() -> None:
     assert first == second
 
 
-def _strings(value: object) -> list[str]:
-    """Every string value in decoded JSON, at any depth."""
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [s for item in value.values() for s in _strings(item)]
-    if isinstance(value, list):
-        return [s for item in value for s in _strings(item)]
-    return []
+def _paths_and_ids(data: dict) -> list[str]:
+    """Every path and module id in decoded JSON. Source text is left out (D64)."""
+    values = [root for roots in data["language_roots"].values() for root in roots]
+    for module in data["modules"]:
+        values += [module["id"], module["path"]]
+    for edge in data["edges"] + [e for cycle in data["cycles"] for e in cycle["edges"]]:
+        values += [edge["source"], edge["target"], edge["evidence"]["file"]]
+    values += [entry["file"] for entry in data["observations"] + data["errors"]]
+    values += [mod_id for cycle in data["cycles"] for mod_id in cycle["modules"]]
+    return values
 
 
-def test_output_has_no_backslashes() -> None:
-    # Check the decoded values, not the raw text: in raw JSON a double quote
-    # inside evidence text is written as \" and that backslash is only JSON
-    # escaping, not part of the value.
-    values = _strings(json.loads(_scan(PROJECT)))
+@pytest.mark.parametrize("project", ["imports_project", "cycle_project", "java_project"])
+def test_paths_and_ids_have_no_backslashes(project: str) -> None:
+    values = _paths_and_ids(json.loads(to_json(scan(FIXTURES / project))))
     assert values
     for value in values:
         assert "\\" not in value
+
+
+def test_backslash_in_evidence_is_kept_as_written(tmp_path: Path) -> None:
+    write_files(
+        tmp_path,
+        {
+            "app.py": "from os import \\\n    path\n",
+            "Main.java": 'class Main { Object o = Order.of("a\\n"); }\n',
+            "Order.java": "class Order {}\n",
+        },
+    )
+    edges = json.loads(to_json(scan(tmp_path)))["edges"]
+    assert {edge["evidence"]["text"] for edge in edges} == {
+        "from os import \\ path",
+        'class Main { Object o = Order.of("a\\n"); }',
+    }
 
 
 def test_output_has_no_absolute_paths() -> None:

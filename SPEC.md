@@ -161,7 +161,7 @@ Every requirement has a label:
 - [C] `edges` are sorted by `(source, target, kind, evidence.line)`.
 - [C] `observations` are sorted by `(file, line, reason)`.
 - [C] Each entry in `errors` has `file`, `line` (or null) and `type` (for example `SyntaxError`, `UnicodeDecodeError`, `ShadowedModule` or `DuplicateModule`). The error message is never stored, because it changes between Python versions. Errors are sorted by `(file, line, type)`.
-- [C] No string value in the output contains a backslash. This is checked on the decoded JSON values: in the raw JSON text, a double quote inside evidence text is written as `\"`, and that backslash is only JSON escaping.
+- [C] No path or module id in the output contains a backslash. The text of evidence and observations is copied from the source code, so it may contain one. It is kept as written, except that whitespace is collapsed.
 - [C] Graph (Phase 2): a directed graph built only from edges with classification `local` and kind `import` or `same_package`. Dynamic, stdlib, external and unresolved edges are never part of it, because a cycle is an architecture rule and only resolved dependencies count for rules. Python and Java each have their own graph, so a Python module and a Java class with the same id are never mixed up.
 - [C] Cycle: a strongly connected component of that graph with more than one module, or a single module that imports itself. Components are found with Tarjan's algorithm, written iteratively (no recursion) so large repositories cannot hit Python's recursion limit.
 - [C] Each entry in `cycles` is `{"modules": [...], "edges": [...]}`: the sorted module ids of the cycle, and the graph edges whose source and target are both in the cycle, sorted like `edges`. The `cycles` list is sorted by each cycle's first module id.
@@ -281,7 +281,7 @@ Keys appear in alphabetical order because of `sort_keys=True`.
   - non-literal `importlib.import_module` gives an Observation
   - a file with a syntax error goes into the errors list, and the scan continues
 - Stdlib list: `set(sys.stdlib_module_names)` is a subset of the frozen list.
-- Output: scanning the same fixture twice gives byte-identical output; no backslashes in any decoded string value; no absolute paths.
+- Output: scanning the same fixture twice gives byte-identical output; no backslashes in any path or module id; no absolute paths.
 
 ### Resolver (these fail until the owner writes `resolve()`)
 
@@ -325,9 +325,7 @@ Keys appear in alphabetical order because of `sort_keys=True`.
 
 ## 11. Open questions
 
-- [A] Section 8 says no string value contains a backslash. Evidence text breaks this when the source line itself has one, for example `Order.of("a\n")` in Java or a line continued with `\` in Python. RepoLens keeps the source text as it is. Proposed: limit the rule to paths and ids.
-
-All earlier questions were answered by the owner and are logged in PROGRESS.md (D7 to D19, D32 to D38).
+None open. All earlier questions were answered by the owner and are logged in PROGRESS.md (D7 to D19, D32 to D38, D64).
 
 ## 12. Known limitations
 

@@ -89,6 +89,7 @@ Note: Phases 1 and 2 are also Tested.
 | D61 | Owner decision: a Java import that points to the importing file itself gives no edge. | A file always sees its own classes. Otherwise it would be reported as a cycle with itself (D44). |
 | D62 | Owner decision: `scan.py` joins the Python and the Java result. Each language has its own graph and cycles, which replaces the idea in D46 of one shared graph. `language_roots` lists a language only if the scan found modules of it. The schema version stays 2. | Python and Java cannot import each other, and equal ids in both languages could otherwise look like a cycle. No JSON key was added, and the output for Python projects does not change. |
 | D63 | Owner decision: not in Phase 3: `Class.forName("...")` as a dynamic edge, classes written with their full name without an import, and Java 25 `import module`. | Keeps the phase small. They are listed as known limitations in SPEC.md section 12. |
+| D64 | Owner decision: the "no backslashes" rule covers paths and module ids only, not the text of evidence and observations. Narrows D32. The test now checks every path and id, for Python and Java projects, and a new test checks that a backslash in source text is kept. | The rule exists to keep Windows path separators out of the output. Evidence is a copy of the source line, so it is the same on every machine, and changing it would show code that is not in the file. |
 
 ## Verification log
 
@@ -105,3 +106,4 @@ Note: Phases 1 and 2 are also Tested.
 | 2026-12-19 | Java parser on the JDK 21 sources (`src.zip`, 15356 files; scratch script, not committed) | 0 files with a wrongly reported syntax error. |
 | 2026-12-19 | Java edges compared with `jdeps`, which reads the compiled classes (5 JDK modules, 709 files; scratch script, not committed) | `jdeps` lists 4754 dependencies inside the modules and RepoLens finds 4419 of them. Of the 335 others, 290 have a class name that the source never writes, 36 are written after a dot (mostly full names, see SPEC.md section 12), and 9 are a different class with the same short name. 81 extra edges: those looked at are real uses that the compiler drops (constants, annotations, unused imports). |
 | 2026-12-19 | `repolens scan . --exclude "tests/fixtures/*"` on this repository | Exit 0. 36 modules, 0 cycles, 0 errors, 0 unresolved. |
+| 2026-12-19 | `pytest -q` (Python 3.11.9, Windows), after D64 | 183 passed. `test_output_has_no_backslashes` was replaced by `test_paths_and_ids_have_no_backslashes` with the owner's approval. |
