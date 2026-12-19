@@ -7,6 +7,7 @@ What is read:
 - the package declaration, for example `package com.shop.order;`
 - the names of the top-level types (class, interface, enum, record,
   annotation)
+- every import statement
 """
 
 from __future__ import annotations
@@ -31,6 +32,21 @@ TYPE_DECLARATIONS = frozenset(
 
 
 @dataclass(frozen=True)
+class JavaImport:
+    """One import as written in the source.
+
+    - `import com.shop.Order;`           -> parts=("com", "shop", "Order")
+    - `import com.shop.*;`               -> parts=("com", "shop"), wildcard=True
+    - `import static com.shop.Money.max;` -> parts=("com", "shop", "Money", "max"), static=True
+    """
+
+    parts: tuple[str, ...]
+    static: bool
+    wildcard: bool
+    evidence: Evidence
+
+
+@dataclass(frozen=True)
 class JavaFile:
     """One Java file as written in the source, before resolution.
 
@@ -42,6 +58,7 @@ class JavaFile:
     package: str = ""  # "" is the default package (no package declaration)
     package_evidence: Evidence | None = None
     types: tuple[str, ...] = ()  # names of the top-level types, in source order
+    imports: tuple[JavaImport, ...] = ()
     error: FileError | None = None
 
 
@@ -83,18 +100,38 @@ def extract_source(source: str, rel_path: str, error: FileError | None = None) -
     package = ""
     package_evidence = None
     types: list[str] = []
+    imports: list[JavaImport] = []
     for node in root.named_children:
         if node.type == "package_declaration":
             package = ".".join(_declared_name(node))
             package_evidence = _statement_evidence(node, rel_path)
         elif node.type in TYPE_DECLARATIONS:
             types.append(_text(node.child_by_field_name("name")))
+        elif node.type == "import_declaration":
+            imports.append(_import(node, rel_path))
 
-    return JavaFile(rel_path, package, package_evidence, tuple(types), error)
+    return JavaFile(
+        path=rel_path,
+        package=package,
+        package_evidence=package_evidence,
+        types=tuple(types),
+        imports=tuple(imports),
+        error=error,
+    )
+
+
+def _import(node: Node, rel_path: str) -> JavaImport:
+    words = {child.type for child in node.children}  # includes "static" and "asterisk"
+    return JavaImport(
+        parts=_declared_name(node),
+        static="static" in words,
+        wildcard="asterisk" in words,
+        evidence=_statement_evidence(node, rel_path),
+    )
 
 
 def _declared_name(declaration: Node) -> tuple[str, ...]:
-    """The dotted name inside a package declaration, as parts.
+    """The dotted name inside a package or import declaration, as parts.
 
     `package com.shop;` -> ("com", "shop"). Only the name tokens are used, so
     spaces or comments inside the name (legal in Java) do not matter.

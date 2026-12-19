@@ -1,0 +1,104 @@
+"""Decide what the names in a Java file point to (SPEC.md section 7b).
+
+As on the Python side there are two steps: find the class a name stands for,
+then classify it as local, unresolved, stdlib or external, in that order (D7).
+
+A target inside the repository is always a module id, so a FILE. One file can
+hold several classes, so a lookup table maps every class to its file.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from repolens.java.extractor import JavaFile, JavaImport
+from repolens.java.jdk_packages import JDK_PACKAGES
+from repolens.java.modules import qualified
+from repolens.model import ImportClass, Module
+
+
+@dataclass(frozen=True)
+class JavaIndex:
+    """What the repository declares, built once per scan."""
+
+    types: dict[str, str]  # full name of a top-level type -> id of its module
+    packages: frozenset[str]  # every package that has at least one file
+
+
+def build_index(chosen: Iterable[tuple[Module, JavaFile]]) -> JavaIndex:
+    """Collect every top-level type and every package of the repository.
+
+    If two files declare the same type (Java itself would reject that), the
+    first file wins. chosen is sorted by path, so the result never changes.
+    """
+    types: dict[str, str] = {}
+    packages: set[str] = set()
+    for module, file in chosen:
+        packages.add(file.package)
+        for name in file.types:
+            types.setdefault(qualified(file.package, name), module.id)
+    packages.discard("")  # classes in the default package cannot be imported
+    return JavaIndex(types, frozenset(packages))
+
+
+def is_local_package_wildcard(imp: JavaImport, index: JavaIndex) -> bool:
+    """True for `import com.shop.*;` when com.shop is a package in the repository."""
+    return imp.wildcard and not imp.static and ".".join(imp.parts) in index.packages
+
+
+def resolve_import(imp: JavaImport, index: JavaIndex) -> tuple[str, ImportClass]:
+    """Return (target, classification) for one import statement.
+
+        import com.shop.Order;             -> com.shop.Order
+        import com.shop.Order.Line;        -> com.shop.Order (Line is inside that file)
+        import static com.shop.Money.max;  -> com.shop.Money (max is a member)
+        import static com.shop.Money.*;    -> com.shop.Money
+        import java.util.List;             -> java.util.List, stdlib
+        import java.util.*;                -> java.util, stdlib
+
+    Not for wildcard imports of a package in the repository: that statement
+    does not say which classes it needs (see is_local_package_wildcard).
+    """
+    parts = imp.parts
+    if imp.static and not imp.wildcard:
+        parts = parts[:-1]  # the last part is a method or field, not a class
+    name = ".".join(parts)
+
+    # 1. LOCAL: try the whole name first, then drop parts from the end. That
+    #    finds the file of a nested class. One part alone is never enough:
+    #    an import always names a package.
+    for length in range(len(parts), 1, -1):
+        module_id = index.types.get(".".join(parts[:length]))
+        if module_id is not None:
+            return module_id, ImportClass.LOCAL
+
+    package = _package_part(parts, names_a_package=imp.wildcard and not imp.static)
+
+    # 2. UNRESOLVED: the package is ours, but it has no such class.
+    if package in index.packages:
+        return name, ImportClass.UNRESOLVED
+
+    # 3. STDLIB: the frozen list, never the installed JDK (D60).
+    if package in JDK_PACKAGES:
+        return name, ImportClass.STDLIB
+
+    # 4. EXTERNAL: everything else.
+    return name, ImportClass.EXTERNAL
+
+
+def _package_part(parts: tuple[str, ...], names_a_package: bool) -> str:
+    """Return the package of an imported name we have no class for.
+
+    `java.util.Map.Entry` does not say where the package ends. Java code
+    follows one convention almost everywhere: packages are lower case and
+    classes start with an upper case letter. So the package ends before the
+    first upper case part:   java.util | Map.Entry
+
+    Without any upper case part, the last one is the class, unless the import
+    names a package itself (`import java.util.*;`).
+    """
+    for position, part in enumerate(parts):
+        if part[:1].isupper():
+            return ".".join(parts[:position])
+    return ".".join(parts if names_a_package else parts[:-1])

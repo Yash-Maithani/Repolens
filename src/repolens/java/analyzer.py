@@ -7,7 +7,8 @@ from pathlib import Path
 
 from repolens.java.extractor import JavaFile, extract_file
 from repolens.java.modules import LANGUAGE, describe_roots, pick_modules
-from repolens.model import FileError, ScanResult
+from repolens.java.resolver import build_index, is_local_package_wildcard, resolve_import
+from repolens.model import Edge, EdgeKind, FileError, ImportClass, ScanResult
 from repolens.scanner import remove_excluded, scan_java_files
 
 
@@ -31,12 +32,26 @@ def analyze(repo_root: Path, exclude: Iterable[str] = ()) -> ScanResult:
 
     chosen, duplicates = pick_modules(files)
     errors.extend(duplicates)
-    errors.extend(file.error for _, file in chosen if file.error is not None)
     roots, observations = describe_roots(file for _, file in chosen)
+    index = build_index(chosen)
+
+    edges: set[Edge] = set()  # a set removes exact duplicates (D13)
+    for module, file in chosen:
+        if file.error is not None:
+            errors.append(file.error)
+            continue  # a broken file stays a module but gives no edges (D58)
+        for imp in file.imports:
+            if is_local_package_wildcard(imp, index):
+                continue
+            target, classification = resolve_import(imp, index)
+            if classification is ImportClass.LOCAL and target == module.id:
+                continue  # a file always sees its own classes (D61)
+            edges.add(Edge(module.id, target, EdgeKind.IMPORT, classification, imp.evidence))
 
     return ScanResult(
         language_roots={LANGUAGE: roots},
         modules=[module for module, _ in chosen],
+        edges=list(edges),
         observations=observations,
         errors=errors,
     )
