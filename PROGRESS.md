@@ -4,11 +4,11 @@ Status words: Planned, In progress, Implemented, Tested, Released.
 
 ## Current milestone
 
-Phase 2: Dependency graph and cycle detection.
+Phase 3: Java with Tree-sitter, including same-package references.
 
 Status: Tested
 
-Note: Phase 1 is also Tested: `resolve()` is implemented (D39) and all tests pass.
+Note: Phases 1 and 2 are also Tested.
 
 ## Phase status
 
@@ -16,7 +16,7 @@ Note: Phase 1 is also Tested: `resolve()` is implemented (D39) and all tests pas
 | --- | --- | --- |
 | 1 | Scanner, Python AST imports and resolution, deterministic JSON | Tested |
 | 2 | Dependency graph and cycle detection | Tested |
-| 3 | Java with Tree-sitter, including same-package references | Planned |
+| 3 | Java with Tree-sitter, including same-package references | Tested |
 | 4 | YAML layers and architecture rules | Planned |
 | 5 | `check` command, baseline with fingerprints, GitHub Action | Planned |
 | 6 | Self-contained HTML report | Planned |
@@ -77,6 +77,19 @@ Note: Phase 1 is also Tested: `resolve()` is implemented (D39) and all tests pas
 | D49 | Owner decision: `resolve()` types `known_modules` as `collections.abc.Set[str]` instead of `set[str]`. | The analyzer passes a frozenset (D40). `Set` is the read-only set type that both `set` and `frozenset` satisfy, so a type checker accepts both. |
 | D50 | Owner decision: `scan --exclude PATTERN`, repeatable, matched with fnmatch against the repo-relative POSIX path. `*` also matches `/`. Excluded files are not modules. | Lets users skip nested sample projects such as `tests/fixtures`. |
 | D51 | Exclusion uses `fnmatch.fnmatchcase` (case-sensitive everywhere), and runs right after the file walk, before source root detection. So `--exclude "src/*"` also stops `src` from being a root. | `fnmatch.fnmatch` ignores case on Windows only, which would make output depend on the machine. Excluding first means excluded files have no effect at all. |
+| D52 | Owner decision: Java is parsed with two new required dependencies, pinned to exact versions: `tree-sitter==0.26.1` and `tree-sitter-java==0.23.5`. | The standard library has no Java parser. Both are MIT, have no other dependencies, and have prebuilt wheels for Windows, Linux and macOS. Exact pins keep the output the same on every machine. 0.26.1 is the newest `tree-sitter` that supports Python 3.10. Rejected: an optional extra (the output would depend on what is installed) and an own tokenizer (less precise, no syntax errors). |
+| D53 | Owner decision: one `.java` file is one module. Its id is the `package` declaration plus the file name. `language_roots.java` lists the source roots worked out from each file's folder, sorted; resolution never uses them. A file whose folder does not match its package gets an Observation `package does not match folder`. | Java names classes from the declaration, not the folder, and folder layouts differ a lot between projects. |
+| D54 | Owner decision: a wildcard import of a package in the repository (`import com.shop.model.*;`) gives an `import` edge only to the classes of that package the file uses, with the import statement as evidence. Classes no one uses give no edge. | An edge to every class would invent dependencies, and those can create false cycles. |
+| D55 | Owner decision: Java imports are classified in Python's order (D7). Local: the longest part of the name that is a top-level class of the repository, and the target is the file that declares it. Unresolved: the package is in the repository, the class is not. Stdlib: the package is in the frozen JDK list. External: the rest. A static import points to the class, not the member. While implementing: the package ends before the first part that starts with an upper case letter. | `java.util.Map.Entry` alone does not say where the package ends, and the upper/lower case convention is followed almost everywhere. It only matters for classes that are not in the repository. |
+| D56 | Owner decision: when two Java files get the same module id, the first path in sorted order wins. The others are `{file, line: null, type: "DuplicateModule"}` errors and are not analysed. | Happens with several build modules in one repository. "Shadowed" (D33) describes Python's `sys.path` order, which Java does not have. |
+| D57 | Owner decision: `module-info.java` is skipped; `package-info.java` is a normal module. The scanner also ignores `target` and `.gradle` folders, for Python too. | `module-info.java` describes a Java module system unit, not a class. `target` and `.gradle` hold build output. |
+| D58 | A Java file with a syntax error stays a module but gives no edges (owner decision, as D26). The line is that of the first ERROR or MISSING node. Added while implementing: a file that is not valid UTF-8 is treated the same way (`UnicodeDecodeError`, line null); a byte order mark is ignored; a file that cannot be read at all (`OSError`) is only an error, not a module. | Java files do not name their encoding, and UTF-8 is the javac default. Keeping broken files as modules means imports of them still resolve. Without its package declaration, an unreadable file has no known id. |
+| D59 | Owner decision: a `same_package` edge is made when a file uses the name of a class from another file of its package: as a type, or in `N.method()`, `N.CONST`, `@N`, `N::m`. Same order as Java (JLS 6.4.1): own classes, imports by name, same package, wildcard imports. One edge per pair of files; the evidence is the first source line with the name. While implementing: names inside the file's own classes and type parameters are excluded for the whole file, not only where they are in scope. | Same-package classes need no import, so the use is the only trace. One edge per pair answers the question "does A depend on B" without hundreds of repeats. |
+| D60 | The JDK list (`java/jdk_packages.py`, 294 packages) is the union of Java 8, 11, 17, 21 and 25. Different from the approved plan: 8, 11 and 17 come from `lib/ct.sym` of JDK 21 and 21 from its module exports, not from the API docs web pages. Only the packages added in 22 to 25 come from the official docs ("New API" page). | Reading the long web pages failed. `ct.sym` is the file `javac --release 8` itself uses, so it is exact and can be read by a script. It also covers JDK packages that the docs leave out, such as `sun.misc`. |
+| D61 | Owner decision: a Java import that points to the importing file itself gives no edge. | A file always sees its own classes. Otherwise it would be reported as a cycle with itself (D44). |
+| D62 | Owner decision: `scan.py` joins the Python and the Java result. Each language has its own graph and cycles, which replaces the idea in D46 of one shared graph. `language_roots` lists a language only if the scan found modules of it. The schema version stays 2. | Python and Java cannot import each other, and equal ids in both languages could otherwise look like a cycle. No JSON key was added, and the output for Python projects does not change. |
+| D63 | Owner decision: not in Phase 3: `Class.forName("...")` as a dynamic edge, classes written with their full name without an import, and Java 25 `import module`. | Keeps the phase small. They are listed as known limitations in SPEC.md section 12. |
+| D64 | Owner decision: the "no backslashes" rule covers paths and module ids only, not the text of evidence and observations. Narrows D32. The test now checks every path and id, for Python and Java projects, and a new test checks that a backslash in source text is kept. | The rule exists to keep Windows path separators out of the output. Evidence is a copy of the source line, so it is the same on every machine, and changing it would show code that is not in the file. |
 
 ## Verification log
 
@@ -89,3 +102,8 @@ Note: Phase 1 is also Tested: `resolve()` is implemented (D39) and all tests pas
 | 2026-11-06 | `pytest -q` (Python 3.11.9, Windows), after Phase 2 | 89 passed. The 5000-module chain and ring tests take about 0.03 s each. |
 | 2026-11-06 | Tarjan cross-check (scratch script, not committed): 500 random graphs compared with a brute-force reachability method | All 500 matched. |
 | 2026-11-06 | `repolens scan .` on this repository, schema 2 | Exit 0. 45 modules, 120 edges, 0 cycles. |
+| 2026-12-19 | `pytest -q` (Python 3.11.9, Windows), after Phase 3 | 180 passed. No existing test was changed. |
+| 2026-12-19 | Java parser on the JDK 21 sources (`src.zip`, 15356 files; scratch script, not committed) | 0 files with a wrongly reported syntax error. |
+| 2026-12-19 | Java edges compared with `jdeps`, which reads the compiled classes (5 JDK modules, 709 files; scratch script, not committed) | `jdeps` lists 4754 dependencies inside the modules and RepoLens finds 4419 of them. Of the 335 others, 290 have a class name that the source never writes, 36 are written after a dot (mostly full names, see SPEC.md section 12), and 9 are a different class with the same short name. 81 extra edges: those looked at are real uses that the compiler drops (constants, annotations, unused imports). |
+| 2026-12-19 | `repolens scan . --exclude "tests/fixtures/*"` on this repository | Exit 0. 36 modules, 0 cycles, 0 errors, 0 unresolved. |
+| 2026-12-19 | `pytest -q` (Python 3.11.9, Windows), after D64 | 183 passed. `test_output_has_no_backslashes` was replaced by `test_paths_and_ids_have_no_backslashes` with the owner's approval. |

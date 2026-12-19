@@ -18,3 +18,12 @@ def fake_resolve(
     ("..core" for `from ..core import y`) and every edge is EXTERNAL.
     """
     return [("." * level + (module or ""), ImportClass.EXTERNAL)]
+
+
+def write_files(root: Path, files: dict[str, str | bytes]) -> None:
+    """Create a small project. Keys are repo-relative paths, values are the file contents."""
+    for relative, content in files.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data = content.encode("utf-8") if isinstance(content, str) else content
+        path.write_bytes(data)

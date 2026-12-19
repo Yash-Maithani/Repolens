@@ -69,15 +69,51 @@ Result: one group `{a, b, c}`. It has more than one module, so it is a cycle.
 
 Why no recursion: the usual version calls itself once per module along a path. Python stops at about 1000 nested calls. RepoLens keeps its own list of "where was I" entries instead, so a chain of 5000 modules works (test `test_5000_module_chain_without_recursion_error`).
 
-## 4. Read the code in this order
+## 4. Java: what is different
+
+Files: `src/repolens/java/`. The steps are the same as for Python (find files, extract, resolve, find cycles), with three differences.
+
+**The id comes from inside the file.** Python names a module after its path. Java names a class after its `package` line, so RepoLens must read every file before it knows the list of modules (`modules.py`).
+
+- `src/main/java/com/shop/Order.java` with `package com.shop;` -> `com.shop.Order` (test `test_id_is_package_plus_file_name`).
+
+**A class is not always its own file.** `import com.shop.order.Order.Line;` names a class inside `Order`. The resolver keeps a table from every top-level class to its file. It looks up the whole name, and then drops parts from the end until something matches (`resolve_import` in `resolver.py`).
+
+- `com.shop.order.Order.Line` is not in the table -> try `com.shop.order.Order` -> found, local.
+- `com.shop.order.Missing` -> nothing matches, but `com.shop.order` is our package -> unresolved.
+- `java.util.List` -> nothing matches, `java.util` is in the JDK list -> stdlib.
+
+**Some dependencies have no import.** Classes of the same package see each other directly, so RepoLens looks at the names used in the code. Example, `shop/Main.java`:
+
+```java
+package shop;
+import model.*;
+class Main { Order o; User u; String s; }
+```
+
+The extractor lists the used names: `Order`, `User`, `String`. For each one, `resolve_uses` asks the same questions as Java, in the same order:
+
+| Name | Declared in this file? | Imported by name? | In my package? | In a wildcard import? | Result |
+| --- | --- | --- | --- | --- | --- |
+| `Order` | no | no | yes, `shop/Order.java` | | `same_package` edge |
+| `User` | no | no | no | yes, `model/User.java` | `import` edge |
+| `String` | no | no | no | no | no edge |
+
+The order matters. If `shop` had its own `User`, it would win over `import model.*;` (test `test_same_package_wins_over_a_wildcard_import`).
+
+**Why a parser and not a text search?** The word `Order` also appears in comments, in strings and in names like `Map.Order`. Tree-sitter turns the file into a tree in which every word has a role, and RepoLens only takes the roles that mean "this is a class" (the `_NAMES` query in `extractor.py`, test `test_names_that_are_not_the_class_give_no_edge`).
+
+## 5. Read the code in this order
 
 1. `src/repolens/model.py`: the data structures everything else uses.
-2. `src/repolens/scanner.py`: finds the `.py` files.
+2. `src/repolens/scanner.py`: finds the `.py` and `.java` files.
 3. `src/repolens/python/roots.py`: source roots and module ids.
 4. `src/repolens/python/extractor.py`: reads the imports from one file.
 5. `src/repolens/python/resolver.py`: section 1 of this guide.
 6. `src/repolens/python/analyzer.py`: connects the steps above into one scan.
 7. `src/repolens/graph.py`: section 3 of this guide.
 8. `src/repolens/output.py`: turns the result into sorted JSON.
-9. `src/repolens/cli.py`: the `repolens scan` command.
-10. `tests/test_resolver.py` and `tests/test_graph.py`: the examples used in this guide.
+9. `src/repolens/java/`: `parser.py`, `extractor.py`, `modules.py`, `resolver.py`, then `analyzer.py`. Section 4 of this guide.
+10. `src/repolens/scan.py`: joins the Python and the Java result.
+11. `src/repolens/cli.py`: the `repolens scan` command.
+12. `tests/test_resolver.py`, `tests/test_graph.py` and `tests/test_java_same_package.py`: the examples used in this guide.

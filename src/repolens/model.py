@@ -33,7 +33,7 @@ class Module:
     """One source file in the repository."""
 
     id: str  # dotted module name, for example "app.auth.service"
-    language: str  # "python" (later "java")
+    language: str  # "python" or "java"
     path: str  # repo-relative POSIX path, for example "app/auth/service.py"
 
 

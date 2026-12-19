@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from repolens.output import to_json
-from repolens.python.analyzer import analyze
+from repolens.scan import scan as scan_project
 
 EXIT_OK = 0
 EXIT_USAGE = 2
@@ -20,7 +20,7 @@ EXIT_USAGE = 2
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="repolens",
-        description="Local-first static architecture analysis for Python projects.",
+        description="Local-first static architecture analysis for Python and Java projects.",
     )
     commands = parser.add_subparsers(dest="command")
     scan = commands.add_parser("scan", help="scan a project and write its import graph as JSON")
@@ -32,7 +32,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",  # repeatable: each --exclude adds one pattern to a list
         default=[],
         help=(
-            "skip .py files whose repo-relative path (with / separators) matches "
+            "skip .py and .java files whose repo-relative path (with / separators) matches "
             "PATTERN (fnmatch rules; '*' also matches '/'). Repeatable. "
             "Example: --exclude 'tests/fixtures/*'"
         ),
@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     # Encode to UTF-8 bytes ourselves. Writing text would let Windows turn
     # "\n" into "\r\n" and use a non-UTF-8 console encoding, so the output
     # would differ between machines.
-    data = to_json(analyze(repo_root, exclude=args.exclude)).encode("utf-8")
+    data = to_json(scan_project(repo_root, exclude=args.exclude)).encode("utf-8")
 
     if args.output:
         try:
