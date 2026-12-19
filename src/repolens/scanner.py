@@ -1,4 +1,4 @@
-"""Find the Python files in a repository.
+"""Find the Python and Java files in a repository.
 
 The scanner walks the folder tree with pathlib. It never follows symbolic
 links, because a link can point outside the repository and make the output
@@ -26,6 +26,8 @@ IGNORED_DIRS = frozenset(
         ".mypy_cache",
         ".pytest_cache",
         "site-packages",
+        "target",  # Maven build output
+        ".gradle",  # Gradle cache
     }
 )
 
@@ -37,8 +39,25 @@ def is_ignored_dir(name: str) -> bool:
 
 def scan_python_files(repo_root: Path) -> list[str]:
     """Return the sorted repo-relative POSIX paths of all .py files under repo_root."""
+    return _scan_files(repo_root, ".py")
+
+
+def scan_java_files(repo_root: Path) -> list[str]:
+    """Return the sorted repo-relative POSIX paths of all .java files under repo_root.
+
+    module-info.java is left out (D57): it describes a whole Java module
+    system unit, not a class, and big projects have many files of that name.
+    """
+    return [
+        path
+        for path in _scan_files(repo_root, ".java")
+        if path.split("/")[-1] != "module-info.java"
+    ]
+
+
+def _scan_files(repo_root: Path, suffix: str) -> list[str]:
     found: list[str] = []
-    _walk(repo_root, repo_root, found)
+    _walk(repo_root, repo_root, suffix, found)
     return sorted(found)
 
 
@@ -62,12 +81,12 @@ def remove_excluded(paths: list[str], patterns: Iterable[str]) -> list[str]:
     ]
 
 
-def _walk(repo_root: Path, folder: Path, found: list[str]) -> None:
+def _walk(repo_root: Path, folder: Path, suffix: str, found: list[str]) -> None:
     for entry in folder.iterdir():
         if entry.is_symlink():
             continue  # never follow links, for files or folders
         if entry.is_dir():
             if not is_ignored_dir(entry.name):
-                _walk(repo_root, entry, found)
-        elif entry.is_file() and entry.suffix == ".py":
+                _walk(repo_root, entry, suffix, found)
+        elif entry.is_file() and entry.suffix == suffix:
             found.append(entry.relative_to(repo_root).as_posix())
