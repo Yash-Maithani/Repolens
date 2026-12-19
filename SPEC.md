@@ -121,7 +121,7 @@ Every requirement has a label:
 - [C] `language_roots.java` lists the source roots, sorted. A file's root is its folder without the package part (`src/main/java` in the example). Roots are information only; resolution does not use them.
 - [C] A file whose folder does not end with its package gives an Observation with reason `package does not match folder`. Its line and text are those of the package declaration.
 - [C] A file with a syntax error is a module, but gives no edges. It goes into `errors` as `SyntaxError` with the line of the first error. Other files can still import its classes.
-- [A] Files are read as UTF-8. A file that is not valid UTF-8 is handled the same way, as `UnicodeDecodeError` with line null. A file that cannot be read at all is only listed in `errors` as `OSError`: without its package declaration it has no id.
+- [C] Files are read as UTF-8. A file that is not valid UTF-8 is handled the same way, as `UnicodeDecodeError` with line null. A file that cannot be read at all is only listed in `errors` as `OSError`: without its package declaration it has no id.
 
 ### Imports
 
@@ -140,7 +140,7 @@ Every requirement has a label:
   2. `unresolved`: the package is in the repository, but the class is not.
   3. `stdlib`: the package is in the frozen JDK list `src/repolens/java/jdk_packages.py`, the union of Java 8, 11, 17, 21 and 25. The installed JDK is never used.
   4. `external`: everything else.
-- [A] For rules 2 to 4, the package ends before the first part that starts with an upper case letter.
+- [C] For rules 2 to 4, the package ends before the first part that starts with an upper case letter.
 - [C] A wildcard import of a package in the repository gives one `import` edge for each file whose classes are used. The evidence is the import statement. If no class of the package is used, there is no edge.
 - [C] An import that points to the importing file itself gives no edge.
 
@@ -149,7 +149,7 @@ Every requirement has a label:
 - [C] A `same_package` edge is made when a file uses the name of a top-level class that another file of the same package declares.
 - [C] A use is: the name as a type, `N.method()`, `N.CONST`, `N::method`, or `@N`. Comments and strings are not code.
 - [C] There is no edge if the file declares a class or type parameter with that name, or imports that name. This is the order Java uses: own classes, imports by name, same package, wildcard imports.
-- [A] A class or type parameter that the file declares counts for the whole file, not only where Java has it in scope.
+- [C] A class or type parameter that the file declares counts for the whole file, not only where Java has it in scope.
 - [C] There is at most one `same_package` edge from one file to another. The evidence is the first source line that uses the name, with whitespace collapsed.
 
 ## 8. JSON output v2
@@ -332,5 +332,5 @@ None open. All earlier questions were answered by the owner and are logged in PR
 - [C] SyntaxError line numbers can differ between Python versions for some errors, because the Python parser keeps improving its error reporting. `errors[].line` for a `SyntaxError` is therefore not fully version-independent. The test uses a simple case where all supported versions agree.
 - [C] Java classes written with their full name in the code and without an import (`com.shop.Order o;`) give no edge. `Class.forName("...")` gives no `dynamic` edge.
 - [C] `import module java.base;` (Java 25) is not known to the pinned grammar. It is reported as a `SyntaxError`, so that file gives no edges.
-- [A] The same happens with a record pattern that has a dotted name, such as `case Shape.Circle(var r)` (Java 21). This was found while implementing.
-- [A] A Java dependency that the source never names is not found, for example the type of `a.b()` in `a.b().c()`.
+- [C] The same happens with a record pattern that has a dotted name, such as `case Shape.Circle(var r)` (Java 21).
+- [C] A Java dependency that the source never names is not found, for example the type of `a.b()` in `a.b().c()`.
