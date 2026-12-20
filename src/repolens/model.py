@@ -115,6 +115,21 @@ class LayerViolation:
 
 
 @dataclass(frozen=True)
+class CycleViolation:
+    """A loop that the no_cycles rule forbids (SPEC.md section 7c).
+
+    level: "modules" or "packages", as written in the config.
+    members: the sorted module ids or package names in the loop.
+    edges: the dependencies between two different members (for modules, also
+    a module that imports itself).
+    """
+
+    level: str
+    members: tuple[str, ...]
+    edges: tuple[Edge, ...]
+
+
+@dataclass(frozen=True)
 class ScanResult:
     """Everything one scan produces. output.py turns this into JSON."""
 
