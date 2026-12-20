@@ -106,6 +106,15 @@ class Cycle:
 
 
 @dataclass(frozen=True)
+class LayerViolation:
+    """A dependency from one layer to a layer it may not use (SPEC.md section 7c)."""
+
+    edge: Edge
+    source_layer: str
+    target_layer: str
+
+
+@dataclass(frozen=True)
 class ScanResult:
     """Everything one scan produces. output.py turns this into JSON."""
 
