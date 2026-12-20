@@ -4,11 +4,11 @@ Status words: Planned, In progress, Implemented, Tested, Released.
 
 ## Current milestone
 
-Phase 3: Java with Tree-sitter, including same-package references.
+Phase 4: YAML layers and architecture rules.
 
-Status: Tested
+Status: In progress
 
-Note: Phases 1 and 2 are also Tested.
+Note: Phases 1 to 3 are Tested.
 
 ## Phase status
 
@@ -17,7 +17,7 @@ Note: Phases 1 and 2 are also Tested.
 | 1 | Scanner, Python AST imports and resolution, deterministic JSON | Tested |
 | 2 | Dependency graph and cycle detection | Tested |
 | 3 | Java with Tree-sitter, including same-package references | Tested |
-| 4 | YAML layers and architecture rules | Planned |
+| 4 | YAML layers and architecture rules | In progress |
 | 5 | `check` command, baseline with fingerprints, GitHub Action | Planned |
 | 6 | Self-contained HTML report | Planned |
 | 7 | Real-world testing, documentation, release | Planned |
@@ -91,6 +91,8 @@ Note: Phases 1 and 2 are also Tested.
 | D63 | Owner decision: not in Phase 3: `Class.forName("...")` as a dynamic edge, classes written with their full name without an import, and Java 25 `import module`. | Keeps the phase small. They are listed as known limitations in SPEC.md section 12. |
 | D64 | Owner decision: the "no backslashes" rule covers paths and module ids only, not the text of evidence and observations. Narrows D32. The test now checks every path and id, for Python and Java projects, and a new test checks that a backslash in source text is kept. | The rule exists to keep Windows path separators out of the output. Evidence is a copy of the source line, so it is the same on every machine, and changing it would show code that is not in the file. |
 | D65 | Owner confirmed the five Java rules that were added while implementing Phase 3 (`[A]` in SPEC.md, now `[C]`): UTF-8 and unreadable files (D58), where a package name ends (D55), a file's own class names count for the whole file (D59), dotted record patterns are a `SyntaxError`, and dependencies the source never names are not found. | They were not part of the approved plan, so they needed their own approval. |
+| D66 | Owner decision: the config is YAML, read with a new required dependency `PyYAML>=6.0.1,<7`, and only with its safe loader. | Python has no YAML reader. PyYAML is MIT, has no other dependencies, and has prebuilt wheels for Python 3.10 to 3.13. A range instead of an exact version: many tools share PyYAML, and a config of plain texts and lists reads the same in every 6.x version. Rejected: TOML (built in only from Python 3.11) and JSON (no comments). |
+| D67 | Owner decision: `repolens.yml` gives each layer its module patterns and the layers it may use (`may_use`). Every mistake is an error (exit 2): unknown key, repeated key, wrong type, unknown layer. While implementing: a missing `may_use` means the layer may use no other layer, and a bare `off` is accepted for `no_cycles` although YAML reads it as `false`. Rejected: an ordered list of layers. | An allow list catches every dependency nobody thought of. An ordered list cannot forbid skipping a layer. A misspelled key that is ignored looks like a rule that passes. |
 
 ## Verification log
 
