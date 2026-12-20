@@ -4,7 +4,7 @@ RepoLens is a command-line tool that reads the source code of a Python or Java p
 
 ## Status
 
-Early development. Phases 1 to 3 work: scan Python and Java projects to JSON and report dependency cycles. Not stable yet.
+Early development. Phases 1 to 4 work: scan Python and Java projects to JSON, report dependency cycles, and check your own architecture rules. Not stable yet.
 
 ## Usage
 
@@ -14,7 +14,7 @@ RepoLens is not on PyPI yet. Install it from a clone of this repository (Python 
 pip install -e .
 ```
 
-This also installs `tree-sitter` and `tree-sitter-java`, which RepoLens uses to read Java code. You do not need a JDK.
+This also installs `tree-sitter` and `tree-sitter-java` to read Java code, and `PyYAML` to read your rules. You do not need a JDK.
 
 Scan the project in the current folder and write the result to `graph.json`:
 
@@ -57,7 +57,8 @@ The JSON lists the modules, every import with the file and line it came from (`e
   ],
   "edges": [ ... ],
   ...
-  "schema_version": 2
+  "schema_version": 3,
+  "violations": null
 }
 ```
 
@@ -84,6 +85,45 @@ Java classes can use other classes of their own package without an import. RepoL
 ```
 
 Classes in one package often use each other, so expect more cycles in Java projects than in Python projects.
+
+### Architecture rules
+
+Put a file `repolens.yml` in the folder you scan (or use `--config FILE`). It names your layers and says which other layers each one may use:
+
+```yaml
+version: 1
+layers:
+  controller:
+    modules: ["app.controller.*"]
+    may_use: [service]
+  service:
+    modules: ["app.service.*"]
+    may_use: [repository]
+  repository:
+    modules: ["app.repository.*"]
+no_cycles: packages   # or: modules, off
+```
+
+`repolens scan` then lists every dependency that breaks a rule under `violations`. Here the controller skips the service layer:
+
+```text
+{
+  "classification": "local",
+  "evidence": {
+    "file": "app/controller/web.py",
+    "line": 1,
+    "text": "from app.repository import orders"
+  },
+  "kind": "import",
+  "rule": "layers",
+  "source": "app.controller.web",
+  "source_layer": "controller",
+  "target": "app.repository.orders",
+  "target_layer": "repository"
+}
+```
+
+Without a rules file, `violations` is `null`. An empty list means the rules were checked and nothing is wrong. `scan` always exits 0 when the scan worked; a command that fails on violations is planned for Phase 5.
 
 ## What RepoLens will not do
 

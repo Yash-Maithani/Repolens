@@ -12,8 +12,10 @@ from typing import Any
 
 from repolens.model import (
     Cycle,
+    CycleViolation,
     Edge,
     FileError,
+    LayerViolation,
     Module,
     Observation,
     ScanResult,
@@ -32,6 +34,9 @@ def to_dict(result: ScanResult) -> dict[str, Any]:
         ],
         "errors": [_error(e) for e in sorted(result.errors, key=_error_key)],
         "cycles": [_cycle(c) for c in sorted(result.cycles, key=_cycle_key)],
+        "violations": None
+        if result.violations is None
+        else [_violation(v) for v in sorted(result.violations, key=_violation_key)],
     }
 
 
@@ -53,6 +58,14 @@ def _cycle_key(c: Cycle) -> tuple:
     # Cycles of one language never share a module. A Python and a Java cycle
     # could have the same ids, so the edges (with their files) break the tie.
     return (c.modules, [edge_sort_key(e) for e in c.edges])
+
+
+def _violation_key(v: LayerViolation | CycleViolation) -> tuple:
+    # Layer violations first. The number also keeps the two kinds apart, so
+    # Python never has to compare one with the other.
+    if isinstance(v, LayerViolation):
+        return (0, edge_sort_key(v.edge))
+    return (1, v.members, [edge_sort_key(e) for e in v.edges])
 
 
 def _observation_key(o: Observation) -> tuple:
@@ -90,4 +103,20 @@ def _cycle(c: Cycle) -> dict[str, Any]:
     return {
         "modules": sorted(c.modules),
         "edges": [_edge(e) for e in sorted(c.edges, key=edge_sort_key)],
+    }
+
+
+def _violation(v: LayerViolation | CycleViolation) -> dict[str, Any]:
+    if isinstance(v, LayerViolation):
+        return {
+            "rule": "layers",
+            "source_layer": v.source_layer,
+            "target_layer": v.target_layer,
+            **_edge(v.edge),
+        }
+    return {
+        "rule": "no_cycles",
+        "level": v.level,
+        "members": list(v.members),
+        "edges": [_edge(e) for e in v.edges],
     }

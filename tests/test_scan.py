@@ -45,7 +45,7 @@ def test_java_project_facts() -> None:
     assert data["errors"] == [
         {"file": "src/main/java/com/shop/app/Broken.java", "line": 4, "type": "SyntaxError"}
     ]
-    assert data["schema_version"] == 2
+    assert data["schema_version"] == 3
 
 
 def test_a_language_without_files_is_not_listed(tmp_path: Path) -> None:

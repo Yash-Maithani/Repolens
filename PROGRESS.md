@@ -6,9 +6,9 @@ Status words: Planned, In progress, Implemented, Tested, Released.
 
 Phase 4: YAML layers and architecture rules.
 
-Status: In progress
+Status: Tested
 
-Note: Phases 1 to 3 are Tested.
+Note: Phases 1 to 3 are also Tested.
 
 ## Phase status
 
@@ -17,7 +17,7 @@ Note: Phases 1 to 3 are Tested.
 | 1 | Scanner, Python AST imports and resolution, deterministic JSON | Tested |
 | 2 | Dependency graph and cycle detection | Tested |
 | 3 | Java with Tree-sitter, including same-package references | Tested |
-| 4 | YAML layers and architecture rules | In progress |
+| 4 | YAML layers and architecture rules | Tested |
 | 5 | `check` command, baseline with fingerprints, GitHub Action | Planned |
 | 6 | Self-contained HTML report | Planned |
 | 7 | Real-world testing, documentation, release | Planned |
@@ -95,6 +95,7 @@ Note: Phases 1 to 3 are Tested.
 | D67 | Owner decision: `repolens.yml` gives each layer its module patterns and the layers it may use (`may_use`). Every mistake is an error (exit 2): unknown key, repeated key, wrong type, unknown layer. While implementing: a missing `may_use` means the layer may use no other layer, and a bare `off` is accepted for `no_cycles` although YAML reads it as `false`. Rejected: an ordered list of layers. | An allow list catches every dependency nobody thought of. An ordered list cannot forbid skipping a layer. A misspelled key that is ignored looks like a rule that passes. |
 | D68 | Owner decision: layer patterns match module ids with the `--exclude` wildcards, and `app.service.*` also matches `app.service`. Same-layer dependencies are allowed, and modules in no layer are not checked. A module in two layers is an error (exit 2). A pattern that matches nothing is a warning on stderr. Only resolved edges count. | The package's own `__init__.py` would otherwise be missed. Picking one of two layers silently could hide a violation. |
 | D69 | Owner decision: `no_cycles` is `modules`, `packages` or `off` (the default). `packages` draws the graph with one node per package and reports only loops between packages. While implementing: modules without a package are together in a package shown as `.`, and an `__init__.py` belongs to its own package. | Java classes in one package often use each other, so module cycles alone are noisy. Two packages can also need each other without any loop between modules. |
+| D70 | Owner decision: violations appear in the `scan` JSON as `violations`, with schema version 3. It is `null` without a config. The exit code stays 0; the `check` command and exit code 1 come in Phase 5. The rules file is `--config FILE`, or else `repolens.yml` in the scanned folder. The version checks in three existing tests and the two expected JSON files were updated for schema 3 (as in D48). | "Not checked" must never look like "no problems". |
 
 ## Verification log
 
@@ -112,3 +113,5 @@ Note: Phases 1 to 3 are Tested.
 | 2026-12-19 | Java edges compared with `jdeps`, which reads the compiled classes (5 JDK modules, 709 files; scratch script, not committed) | `jdeps` lists 4754 dependencies inside the modules and RepoLens finds 4419 of them. Of the 335 others, 290 have a class name that the source never writes, 36 are written after a dot (mostly full names, see SPEC.md section 12), and 9 are a different class with the same short name. 81 extra edges: those looked at are real uses that the compiler drops (constants, annotations, unused imports). |
 | 2026-12-19 | `repolens scan . --exclude "tests/fixtures/*"` on this repository | Exit 0. 36 modules, 0 cycles, 0 errors, 0 unresolved. |
 | 2026-12-19 | `pytest -q` (Python 3.11.9, Windows), after D64 | 183 passed. `test_output_has_no_backslashes` was replaced by `test_paths_and_ids_have_no_backslashes` with the owner's approval. |
+| 2026-12-20 | `pytest -q` (Python 3.11.9, Windows), after Phase 4 | 245 passed. |
+| 2026-12-20 | `repolens scan . --exclude "tests/fixtures/*"` with `no_cycles: packages` on this repository | 41 modules, 0 module cycles, 1 package loop: `repolens`, `repolens.java`, `repolens.python` (`scan.py` uses the language packages, and they use `model.py`). |

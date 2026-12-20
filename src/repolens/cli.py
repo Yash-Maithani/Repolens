@@ -1,7 +1,7 @@
-"""Command-line interface: `repolens scan <path> [-o FILE] [--exclude PATTERN]...` (SPEC.md section 4).
+"""Command-line interface: `repolens scan <path> [-o FILE] [--exclude PATTERN]... [--config FILE]` (SPEC.md section 4).
 
 Exit codes: 0 success (even if some files had errors), 2 bad path, bad
-arguments, or an output file that cannot be written.
+arguments, a wrong config, or an output file that cannot be written.
 """
 
 from __future__ import annotations
@@ -10,7 +10,9 @@ import argparse
 import sys
 from pathlib import Path
 
+from repolens.config import DEFAULT_NAME, Config, ConfigError, load_config
 from repolens.output import to_json
+from repolens.rules import unmatched_patterns
 from repolens.scan import scan as scan_project
 
 EXIT_OK = 0
@@ -36,6 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
             "PATTERN (fnmatch rules; '*' also matches '/'). Repeatable. "
             "Example: --exclude 'tests/fixtures/*'"
         ),
+    )
+    scan.add_argument(
+        "--config",
+        metavar="FILE",
+        help=f"architecture rules to check (default: {DEFAULT_NAME} in the scanned folder, if it exists)",
     )
     return parser
 
@@ -67,10 +74,28 @@ def main(argv: list[str] | None = None) -> int:
             print(f"repolens: error: cannot write {args.output}: it is a folder", file=sys.stderr)
             return EXIT_USAGE
 
+    # The config is also read before the scan, for the same reason.
+    config: Config | None = None
+    config_path = Path(args.config) if args.config else repo_root / DEFAULT_NAME
+    try:
+        if args.config or config_path.exists():
+            config = load_config(config_path)
+        result = scan_project(repo_root, exclude=args.exclude, config=config)
+    except ConfigError as exc:
+        print(f"repolens: error: {config_path}: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    if config is not None:
+        for layer, pattern in unmatched_patterns(config, result.modules):
+            print(
+                f"repolens: warning: {config_path}: layer '{layer}': "
+                f"the pattern '{pattern}' matches no module",
+                file=sys.stderr,
+            )
+
     # Encode to UTF-8 bytes ourselves. Writing text would let Windows turn
     # "\n" into "\r\n" and use a non-UTF-8 console encoding, so the output
     # would differ between machines.
-    data = to_json(scan_project(repo_root, exclude=args.exclude)).encode("utf-8")
+    data = to_json(result).encode("utf-8")
 
     if args.output:
         try:

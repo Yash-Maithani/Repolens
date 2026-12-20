@@ -139,4 +139,7 @@ class ScanResult:
     observations: list[Observation] = field(default_factory=list)
     errors: list[FileError] = field(default_factory=list)
     cycles: list[Cycle] = field(default_factory=list)
-    schema_version: int = 2
+    # None means no config was used, so nothing was checked. An empty list means
+    # the rules were checked and nothing is wrong.
+    violations: list[LayerViolation | CycleViolation] | None = None
+    schema_version: int = 3
