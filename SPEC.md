@@ -175,7 +175,7 @@ no_cycles: packages
 ### The file
 
 - [C] `version` is required and must be `1`. `layers` and `no_cycles` are optional. Each layer needs a non-empty list `modules`.
-- [A] A layer without `may_use` may use no other layer.
+- [C] A layer without `may_use` may use no other layer.
 - [C] Every mistake stops the command with exit code 2 and a message: an unknown or repeated key, a wrong type, or a `may_use` name that is not a layer.
 - [C] Patterns match module ids, case-sensitive, with the wildcards of `--exclude`. A pattern that ends in `.*` also matches the name before it, so `app.service.*` matches `app.service`.
 - [C] A module that belongs to two layers is a mistake too (exit code 2).
@@ -186,8 +186,8 @@ no_cycles: packages
 - [C] Only resolved dependencies count: classification `local` and kind `import` or `same_package`. Dynamic edges never break a rule.
 - [C] `layers`: a module may use modules of its own layer and of the layers in `may_use`. Any other edge from one layer to another is a violation. Modules in no layer are not checked.
 - [C] `no_cycles: modules` forbids every cycle in `cycles`. `no_cycles: packages` forbids loops between packages: the graph has one node per package, and edges inside a package do not count. `off` is the default.
-- [A] The package of a module is its id without the last part. A Python `__init__.py` belongs to its own package. Modules without a package are together in a package named `.`.
-- [A] A Python folder without `__init__.py` can be the target of an import. It is checked like a module, and it is a package.
+- [C] The package of a module is its id without the last part. A Python `__init__.py` belongs to its own package. Modules without a package are together in a package named `.`.
+- [C] A Python folder without `__init__.py` can be the target of an import. It is checked like a module, and it is a package.
 
 ## 8. JSON output v3
 
