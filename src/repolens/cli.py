@@ -1,7 +1,7 @@
 """Command-line interface (SPEC.md section 4).
 
     repolens scan <path> [-o FILE] [--exclude PATTERN]... [--config FILE]
-    repolens check <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]...
+    repolens check <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]... [--format text|github]
     repolens baseline update <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]...
 
 Exit codes: 0 success, 1 `check` found new violations, 2 a usage problem (bad
@@ -20,7 +20,7 @@ from repolens.baseline import BaselineError, Fingerprint, compare, fingerprints
 from repolens.config import DEFAULT_NAME, Config, ConfigError, load_config
 from repolens.model import ScanResult
 from repolens.output import to_json
-from repolens.report import format_text
+from repolens.report import format_github, format_text, github_prefix
 from repolens.rules import unmatched_patterns
 from repolens.scan import scan as scan_project
 
@@ -49,6 +49,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_common(check)
     _add_baseline_option(check)
+    check.add_argument(
+        "--format",
+        choices=["text", "github"],
+        default="text",
+        help="github: write new violations as GitHub annotations, shown on their line in a pull request",
+    )
 
     baseline = commands.add_parser("baseline", help="manage the baseline of accepted violations")
     baseline_commands = baseline.add_subparsers(dest="baseline_command")
@@ -135,7 +141,11 @@ def _check_command(args: argparse.Namespace, repo_root: Path) -> int:
             raise UsageError(f"{path}: {exc}") from None
     result = _scan(args, repo_root, config)
     comparison = compare(result.violations or [], accepted or frozenset())
-    _print(format_text(comparison, baseline_used=accepted is not None))
+    used = accepted is not None
+    if args.format == "github":
+        _print(format_github(comparison, used, github_prefix(repo_root, Path.cwd())))
+    else:
+        _print(format_text(comparison, used))
     return EXIT_VIOLATIONS if comparison.new else EXIT_OK
 
 
