@@ -53,7 +53,10 @@
   function sortBy(table, th) {
     const column = th.cellIndex;
     const numeric = th.dataset.sort === "number";
-    const ascending = th.getAttribute("aria-sort") !== "ascending";
+    // A column already sorted turns around. A new column starts with the
+    // order people look for first: biggest numbers first, text from A to Z.
+    const current = th.getAttribute("aria-sort");
+    const ascending = current ? current === "descending" : !numeric;
     for (const other of table.querySelectorAll("thead th")) other.removeAttribute("aria-sort");
     th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
 

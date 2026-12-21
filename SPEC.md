@@ -259,7 +259,7 @@ no_cycles: packages
 2. [C] Violations, only with a config: status ("new" or "in baseline"), rule, source -> target, file:line, evidence. New ones first. [A] Then known ones, each group in the order of `violations` (section 8). A loop is one group of rows under a heading row. Baseline entries that no violation has give the note of `check`.
 3. [C] Cycles: each cycle between modules, with the edges that form it and their evidence. [A] Then each loop between packages, as `no_cycles: packages` finds it, also without a config, because the map marks these.
 4. [C] Dependency map (below).
-5. [C] Modules: id, language, path, imports in, imports out. Sortable by the column headers, with the mouse and the keyboard. [A] Imports in and out count counted dependencies (kind `import` or `same_package`, classification `local`), as the map does. The first press sorts ascending, the next one reverses.
+5. [C] Modules: id, language, path, imports in, imports out. Sortable by the column headers, with the mouse and the keyboard. [A] Imports in and out count counted dependencies (kind `import` or `same_package`, classification `local`), as the map does. The first press on a number column (imports in, imports out) sorts from largest to smallest, on a text column from A to Z; the next press reverses. `aria-sort` names the current order.
 6. [C] Problems: unresolved imports, files with errors, observations. [A] An empty list says "None.".
 
 ### Dependency map
