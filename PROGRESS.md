@@ -8,7 +8,7 @@ Phase 6: self-contained HTML report.
 
 Status: Tested
 
-Note: Phases 1 to 5 are also Tested. The `[A]` rules of Phase 6 in SPEC.md (sections 4, 7e and 10f) need owner approval.
+Note: Phases 1 to 5 are also Tested. The owner approved D76 to D90 on 2026-12-21, and the Phase 6 rules in SPEC.md are now `[C]`.
 
 ## Phase status
 
@@ -21,6 +21,16 @@ Note: Phases 1 to 5 are also Tested. The `[A]` rules of Phase 6 in SPEC.md (sect
 | 5 | `check` command, baseline with fingerprints, GitHub Action | Tested |
 | 6 | Self-contained HTML report | Tested |
 | 7 | Real-world testing, documentation, release | Planned |
+
+## Open items for Phase 7
+
+These were found in Phase 6 and deferred by the owner. They are not built yet.
+
+| Item | Why it matters |
+| --- | --- |
+| Crossing reduction beyond the barycenter ordering, for dense maps | On this repository's map, with packages split by layer, many arrows cross, and a label can still overlap others when no spot along its arrow is free. |
+| Data stored twice in large reports | The tables and the embedded JSON hold the same data, so the report of a 5000-module project is 5.6 MB. |
+| Screen reader test | Only the keyboard and the ARIA attributes were checked. The owner will test the report with Windows Narrator. |
 
 ## Decision log
 
@@ -116,6 +126,9 @@ Note: Phases 1 to 5 are also Tested. The `[A]` rules of Phase 6 in SPEC.md (sect
 | D88 | `repolens.yml`: the `reports` layer also holds `repolens.html_report` and `repolens.layout`. The report imports `repolens.__version__` (the package's `__init__.py`, in no layer). | Both modules turn results into output, like `repolens.output` and `repolens.report`. `repolens check .` still gives "No new violations, 1 known from the baseline." |
 | D89 | Design: colours close to GitHub's light and dark themes, checked with a contrast script (text at least 4.5:1, lines and focus rings at least 3:1). No transitions at all. Long ids and paths can break after `.` and `/` (`<wbr>`), and `->` never breaks. Wide tables and the map scroll inside their own box. | A developer tool look that people know. At 390 px, ids used to break in the middle of a word and the page scrolled sideways. |
 | D90 | `docs/example-report.html` is generated from `tests/fixtures/rules_project`, and a test fails if it differs from the current output. | An example that no longer matches the code would mislead. Regenerate it with `repolens report tests/fixtures/rules_project -o docs/example-report.html`. |
+| D91 | The owner approved D76 to D90, including D86: if the user asked for a report and it cannot be written, the job fails. | Owner decision, 2026-12-21. |
+| D92 | Modules table: a number column (imports in, imports out) sorts descending on the first press, a text column ascending; the next press reverses, and `aria-sort` says which. | Owner decision: with numbers, the biggest values are what people look for first. |
+| D93 | Map boxes: the width estimate counts a wide character (Chinese, Japanese, Korean) as two. A label estimated wider than the room inside its box (box width minus 24 px of padding) gets `textLength` and `lengthAdjust="spacingAndGlyphs"`; other labels get neither. | Owner decision: no font may draw a label past its box. Setting it only when needed keeps the font's own spacing for labels that fit, and the estimate is a pure function of the label, so the output stays deterministic. The estimate (7.5 px a character at 12 px) is wider than common monospace fonts, so in practice only long labels with wide characters get it. |
 
 ## Verification log
 
@@ -150,3 +163,6 @@ Note: Phases 1 to 5 are also Tested. The `[A]` rules of Phase 6 in SPEC.md (sect
 | 2026-12-21 | `repolens check . --exclude "tests/fixtures/*"` after adding the report modules to `repolens.yml` | Exit 0, "No new violations, 1 known from the baseline." |
 | 2026-12-21 | The action's `Check` and `Report` steps, run locally in Git Bash (`tests/test_action.py`) | Check exits 1 on `tests/fixtures/rules_project` as before; Report exits 0 and writes the file. |
 | 2026-12-21 | GitHub Actions run 50783154817 on `phase-6` (commit 766f3a2) | All 10 jobs passed: `pytest` on Ubuntu and Windows with Python 3.10 to 3.13, `architecture` (the action with the `report` input, then `upload-artifact`: artifact `repolens-report`, 18,687 bytes zipped) and `package` (report from a clean `pip install .`). |
+| 2026-12-21 | Sorting in the browser pane, on the rules_project report | Imports in: first press 2,1,1,0,... (`aria-sort` descending), second press ascending. Imports out: descending first. Language and Id: ascending first. |
+| 2026-12-21 | Box labels in the browser pane: a 20-character Chinese package name, a 40-character ASCII one and a short one | All three texts measured inside their boxes (`getBBox`). The Chinese label got `textLength="216"` and was drawn 217 px wide in a 240 px box; the others have no `textLength`. |
+| 2026-12-21 | `pytest -q` (Python 3.11.9, Windows), after D92 and D93 | 303 passed. One new test; no existing test was changed. |

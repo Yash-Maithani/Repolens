@@ -44,8 +44,8 @@ Every requirement has a label:
 - [C] `repolens report <path> -o FILE [--config FILE] [--baseline FILE] [--exclude PATTERN]...`
   - Scans the project and writes the HTML report (section 7e) to FILE. Exit code 0 when the report is written, 2 for bad input, as for `scan`. Violations never change the exit code.
   - [C] The config is optional, as for `scan`. Without one, the report has no violation sections.
-  - [A] `-o` is required: the report is never written to standard output.
-  - [A] `--baseline FILE` without a config is bad input (exit 2): there are no rules to compare it with. Without `--baseline`, `repolens-baseline.json` in the scanned folder is used if it exists and a config is used.
+  - [C] `-o` is required: the report is never written to standard output.
+  - [C] `--baseline FILE` without a config is bad input (exit 2): there are no rules to compare it with. Without `--baseline`, `repolens-baseline.json` in the scanned folder is used if it exists and a config is used.
 
 ### Future
 
@@ -245,44 +245,44 @@ no_cycles: packages
 ### The file
 
 - [C] One HTML file with its CSS and JavaScript inside. It works offline from disk: no CDN, no web font, no external URL, no network request.
-- [A] A Content-Security-Policy meta tag allows only the page's own style and script (by their SHA-256 hash) and `data:` images, so the browser would refuse a request even if a URL got in. The icon is `data:,`, so the browser does not ask for `/favicon.ico`.
+- [C] A Content-Security-Policy meta tag allows only the page's own style and script (by their SHA-256 hash) and `data:` images, so the browser would refuse a request even if a URL got in. The icon is `data:,`, so the browser does not ask for `/favicon.ico`.
 - [C] The template, CSS and JavaScript are package data (`src/repolens/templates/`), so an installed RepoLens can write a report. No new dependency.
 - [C] The same inputs give a byte-identical file: no time, no random ids, sorted data everywhere.
-- [A] The page shows the scanned folder by its name only, never an absolute path, and the config and the baseline by their file names. It shows the RepoLens version.
+- [C] The page shows the scanned folder by its name only, never an absolute path, and the config and the baseline by their file names. It shows the RepoLens version.
 - [C] Every text from the scanned code is escaped with `html.escape`. The data for the script is JSON in `<script type="application/json" id="report-data">`, with `<`, `>` and `&` written as `\u003c`, `\u003e` and `\u0026`, so a line like `</script>` in the code cannot end the script.
-- [A] The JSON is `{"scan": ..., "violation_status": ..., "map": ...}`. `scan` is the JSON output of section 8. `violation_status` has `"new"` or `"known"` for each entry of `scan.violations`, in the same order, and is `null` without a config. `map` has `drawn`, `nodes` (id, label, language, package, layer, members, and incoming, outgoing and inside as indexes into `scan.edges`) and `edges` (source, target, the indexes of their dependencies, `cycle`, `violation`). Without a drawing, `nodes` and `edges` are empty.
+- [C] The JSON is `{"scan": ..., "violation_status": ..., "map": ...}`. `scan` is the JSON output of section 8. `violation_status` has `"new"` or `"known"` for each entry of `scan.violations`, in the same order, and is `null` without a config. `map` has `drawn`, `nodes` (id, label, language, package, layer, members, and incoming, outgoing and inside as indexes into `scan.edges`) and `edges` (source, target, the indexes of their dependencies, `cycle`, `violation`). Without a drawing, `nodes` and `edges` are empty.
 - [C] Plain JavaScript only, small and commented. Without JavaScript the tables and the map still show; only sorting, the search and the side panel need it.
 
 ### Content, in this order
 
-1. [C] Summary: the folder name, modules per language, counted dependencies, cycles, violations (new, and known from the baseline). Real numbers only. [A] Also packages, loops between packages, unresolved imports, files with errors and observations. Without a config the rules line says the rules were not checked, never "0 violations".
-2. [C] Violations, only with a config: status ("new" or "in baseline"), rule, source -> target, file:line, evidence. New ones first. [A] Then known ones, each group in the order of `violations` (section 8). A loop is one group of rows under a heading row. Baseline entries that no violation has give the note of `check`.
-3. [C] Cycles: each cycle between modules, with the edges that form it and their evidence. [A] Then each loop between packages, as `no_cycles: packages` finds it, also without a config, because the map marks these.
+1. [C] Summary: the folder name, modules per language, counted dependencies, cycles, violations (new, and known from the baseline). Real numbers only. Also packages, loops between packages, unresolved imports, files with errors and observations. Without a config the rules line says the rules were not checked, never "0 violations".
+2. [C] Violations, only with a config: status ("new" or "in baseline"), rule, source -> target, file:line, evidence. New ones first. Then known ones, each group in the order of `violations` (section 8). A loop is one group of rows under a heading row. Baseline entries that no violation has give the note of `check`.
+3. [C] Cycles: each cycle between modules, with the edges that form it and their evidence. Then each loop between packages, as `no_cycles: packages` finds it, also without a config, because the map marks these.
 4. [C] Dependency map (below).
-5. [C] Modules: id, language, path, imports in, imports out. Sortable by the column headers, with the mouse and the keyboard. [A] Imports in and out count counted dependencies (kind `import` or `same_package`, classification `local`), as the map does. The first press on a number column (imports in, imports out) sorts from largest to smallest, on a text column from A to Z; the next press reverses. `aria-sort` names the current order.
-6. [C] Problems: unresolved imports, files with errors, observations. [A] An empty list says "None.".
+5. [C] Modules: id, language, path, imports in, imports out. Sortable by the column headers, with the mouse and the keyboard. Imports in and out count counted dependencies (kind `import` or `same_package`, classification `local`), as the map does. The first press on a number column (imports in, imports out) sorts from largest to smallest, on a text column from A to Z; the next press reverses. `aria-sort` names the current order.
+6. [C] Problems: unresolved imports, files with errors, observations. An empty list says "None.".
 
 ### Dependency map
 
-- [C] One box per package (Python or Java package, as in section 7c). Arrows are the counted dependencies between packages, labelled with their number. [A] A package name that appears in two languages gets the language in its label. The package `.` is shown as "(top level)".
+- [C] One box per package (Python or Java package, as in section 7c). Arrows are the counted dependencies between packages, labelled with their number. A package name that appears in two languages gets the language in its label. The package `.` is shown as "(top level)". A box is as wide as its label is estimated to be (7.5 pixels a character at 12 pixels, twice that for a wide character), up to 240 pixels; longer names keep their end. A label estimated wider than the room inside its box gets `textLength` with `lengthAdjust="spacingAndGlyphs"`, so no font draws it past the box.
 - [C] The layout is computed in Python, not in the browser: loops (strongly connected components) are collapsed first, rows come from the longest path, and the order inside a row from the barycenter of the neighbours, with the sorted ids as tie-breaker. The SVG is written into the page.
-- [A] Longest path puts packages that depend on nothing in the bottom row, so arrows point down. An arrow that skips rows passes a waypoint in each row it crosses and goes around the boxes there. Ordering runs at most four rounds (down, then up) and stops when nothing moves. Members of one loop stay next to each other. Averages are exact fractions and coordinates are integers.
-- [C] With a config, the rows are the layers of `repolens.yml`. [A] In the order of the file, then a row "not in a layer"; a layer without modules has no row. A package with modules in two layers gets one box per layer, named `package [layer]`.
-- [C] Arrows in a loop use the critical colour and arrows with a violation the warning colour, with a legend. Never colour alone: arrows with a violation are dashed and arrows in a loop have "(cycle)" in their label. [A] An arrow is in a loop if its two packages are different and in the same loop between packages. An arrow has a violation if any of its dependencies is in a violation, new or known. An arrow that is both is red and dashed.
-- [A] Each label goes at the first of several spots along its arrow that covers no box and no label placed before it, or at the middle if none is free. Labels of loop arrows are placed first, then violations, then the rest.
-- [C] Clicking a box, or pressing Enter on it, shows its modules and their incoming and outgoing dependencies with evidence in a side panel. [A] Space works too, and Escape clears. The panel also lists dependencies inside the package.
-- [C] A search box highlights matching packages and modules. [A] The search ignores case. A box matches by its label or one of its module ids. The search also hides modules table rows whose id and path do not match.
-- [C] Above 300 packages, the map is not drawn: one sentence says why, and every table stays. [A] The limit counts packages (language and name), not boxes.
+- [C] Longest path puts packages that depend on nothing in the bottom row, so arrows point down. An arrow that skips rows passes a waypoint in each row it crosses and goes around the boxes there. Ordering runs at most four rounds (down, then up) and stops when nothing moves. Members of one loop stay next to each other. Averages are exact fractions and coordinates are integers.
+- [C] With a config, the rows are the layers of `repolens.yml`. In the order of the file, then a row "not in a layer"; a layer without modules has no row. A package with modules in two layers gets one box per layer, named `package [layer]`.
+- [C] Arrows in a loop use the critical colour and arrows with a violation the warning colour, with a legend. Never colour alone: arrows with a violation are dashed and arrows in a loop have "(cycle)" in their label. An arrow is in a loop if its two packages are different and in the same loop between packages. An arrow has a violation if any of its dependencies is in a violation, new or known. An arrow that is both is red and dashed.
+- [C] Each label goes at the first of several spots along its arrow that covers no box and no label placed before it, or at the middle if none is free. Labels of loop arrows are placed first, then violations, then the rest.
+- [C] Clicking a box, or pressing Enter on it, shows its modules and their incoming and outgoing dependencies with evidence in a side panel. Space works too, and Escape clears. The panel also lists dependencies inside the package.
+- [C] A search box highlights matching packages and modules. The search ignores case. A box matches by its label or one of its module ids. The search also hides modules table rows whose id and path do not match.
+- [C] Above 300 packages, the map is not drawn: one sentence says why, and every table stays. The limit counts packages (language and name), not boxes.
 
 ### Design
 
 - [C] Plain and technical. System fonts and a monospace font for code. Light and dark by `prefers-color-scheme`. No gradients, no pill-shaped buttons, no emoji, no em dashes, no animation beyond a short hover or focus change, no marketing words.
 - [C] WCAG 2.1 AA: text contrast at least 4.5:1, visible focus, every control works with the keyboard, tables use `th` with `scope`, the map has a title, and the tables hold everything the map shows.
-- [C] Readable at 390 and 1440 pixels wide. [A] Wide tables and the map scroll sideways inside their own box; the page itself does not.
+- [C] Readable at 390 and 1440 pixels wide. Wide tables and the map scroll sideways inside their own box; the page itself does not.
 
 ### GitHub Action
 
-- [A] The `report` input runs a separate step after `Check`, with the same `path`, `config`, `baseline` and `exclude`. It also runs when the check failed, because then the report is most useful (`!cancelled()`). The `Check` step is unchanged. If the report cannot be written, the report step fails the job.
+- [C] The `report` input runs a separate step after `Check`, with the same `path`, `config`, `baseline` and `exclude`. It also runs when the check failed, because then the report is most useful (`!cancelled()`). The `Check` step is unchanged. If the report cannot be written, the report step fails the job.
 
 ## 8. JSON output v3
 
@@ -477,11 +477,11 @@ Keys appear in alphabetical order because of `sort_keys=True`.
 
 ## 10f. Phase 6 acceptance criteria
 
-[C] Phase 6 is done when all of these tests pass with `pytest -q`, and CI passes on all jobs. [A] The tests are in three files, because `tests/test_report.py` already holds the GitHub format tests of Phase 5:
+[C] Phase 6 is done when all of these tests pass with `pytest -q`, and CI passes on all jobs. The tests are in three files, because `tests/test_report.py` already holds the GitHub format tests of Phase 5:
 
 - Report (`tests/test_html_report.py`): two runs give identical bytes; no external URL in any `src`, `href` or `url()`; an evidence line with `</script><script>alert(1)</script>` cannot break out; the page parses with `html.parser` without errors; the embedded JSON matches the modules, edges and cycles of `scan`; without a config there are no violation sections; with a config and a baseline, new and known violations are shown and labelled correctly; a loop and a violation arrow get the right marking; at 301 packages there is no SVG, the explanation is shown and the tables are complete; a synthetic project with 5000 modules gives a report in under 10 seconds; bad input exits 2 before the scan.
 - Layout (`tests/test_layout.py`): a known small graph gives the expected rows and order; the same graph gives the same coordinates every time, in any input order; an arrow that skips a row goes around the box in it; labels cover no box and no other label.
-- Action (`tests/test_action.py`): the `report` input writes the file, run locally as in Phase 5, and the `Check` step does not change. [A] The CI job `package` installs RepoLens with `pip install .` in a clean environment and writes a report from outside the checkout.
+- Action (`tests/test_action.py`): the `report` input writes the file, run locally as in Phase 5, and the `Check` step does not change. [C] The CI job `package` installs RepoLens with `pip install .` in a clean environment and writes a report from outside the checkout.
 
 ## 11. Open questions
 
