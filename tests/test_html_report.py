@@ -316,6 +316,23 @@ def test_a_loop_is_marked_without_a_config(tmp_path: Path) -> None:
     assert "Loop 1: app.repository, app.service" in text
 
 
+def test_box_labels_get_text_length_only_when_too_wide() -> None:
+    wide = "\u6570\u636e" * 10  # 20 wide characters: about 300px, more than a box holds
+    narrow = "a" * 40  # the longest label a box takes, cut to fit
+    modules = [Module(f"{name}.m", "python", f"{name}/m.py") for name in (narrow, wide)]
+    scan = ScanResult(language_roots={"python": ["."]}, modules=modules, edges=[], cycles=[])
+    text = render_report(scan, folder="wide")
+    node = r'<g class="node".*?<rect class="box"[^>]*width="(\d+)".*?<text ([^>]*)>(.*?)</text>'
+    labels = re.findall(node, text)
+    assert len(labels) == 2
+    fitted = {html.unescape(label): (int(width), attrs) for width, attrs, label in labels}
+    width, attrs = fitted[wide]
+    assert f'textLength="{width - 24}" lengthAdjust="spacingAndGlyphs"' in attrs
+    width, attrs = fitted["..." + narrow[-25:]]
+    assert width <= 240 and "textLength" not in attrs
+    assert render_report(scan, folder="wide") == text
+
+
 # --- size limits -----------------------------------------------------------
 
 

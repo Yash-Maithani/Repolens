@@ -22,6 +22,7 @@ import hashlib
 import html
 import json
 import re
+import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -60,7 +61,10 @@ NO_LAYER = "not in a layer"
 TOP_LEVEL = "(top level)"  # how the package "." is shown: modules that are in no package
 
 # Box widths come from the label length. Labels use a monospace font, where
-# a 12px character is at most about 7.5px wide.
+# a 12px character is at most about 7.5px wide; a wide character (Chinese,
+# Japanese, Korean) takes two of those. If a label is still estimated wider
+# than its box, its text gets textLength, which makes the browser squeeze it
+# to fit whatever font it uses.
 BOX_PADDING = 24
 MAX_BOX_WIDTH = 240
 MAX_LABEL = (MAX_BOX_WIDTH - BOX_PADDING) * 2 // 15
@@ -610,7 +614,7 @@ def _svg(c: _Context) -> str:
             f'height="{box.height + 8}" rx="5"/>'
             f'<rect class="box" x="{box.x}" y="{box.y}" width="{box.width}" height="{box.height}" rx="3"/>'
             f'<text x="{box.center}" y="{box.y + box.height // 2}" text-anchor="middle" '
-            f'dominant-baseline="central">{_e(_short(node.label))}</text></g>\n'
+            f'dominant-baseline="central"{_fit(node.label, box.width)}>{_e(_short(node.label))}</text></g>\n'
         )
     out.append("</svg>\n")
     return "".join(out)
@@ -851,8 +855,28 @@ def _label_width(text: str) -> int:
     return len(text) * 7 + 8  # 11px monospace, plus a little room on both sides
 
 
+def _text_width(text: str) -> int:
+    """The estimated width of a box label: 7.5px a character, 15px a wide one."""
+    columns = sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
+    return (columns * 15 + 1) // 2
+
+
 def _box_width(label: str) -> int:
-    return min(MAX_BOX_WIDTH, BOX_PADDING + (len(_short(label)) * 15 + 1) // 2)
+    return min(MAX_BOX_WIDTH, BOX_PADDING + _text_width(_short(label)))
+
+
+def _fit(label: str, box_width: int) -> str:
+    """textLength for a label estimated wider than the room inside its box, else nothing.
+
+    textLength sets the drawn width exactly, in any font. It is left out where
+    the label fits, so those labels keep the font's own spacing. With the
+    estimate above, ASCII labels always fit: only long labels with wide
+    characters get it.
+    """
+    room = box_width - BOX_PADDING
+    if _text_width(_short(label)) <= room:
+        return ""
+    return f' textLength="{room}" lengthAdjust="spacingAndGlyphs"'
 
 
 def _short(label: str) -> str:
