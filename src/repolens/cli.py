@@ -1,7 +1,12 @@
-"""Command-line interface: `repolens scan <path> [-o FILE] [--exclude PATTERN]... [--config FILE]` (SPEC.md section 4).
+"""Command-line interface (SPEC.md section 4).
 
-Exit codes: 0 success (even if some files had errors), 2 bad path, bad
-arguments, a wrong config, or an output file that cannot be written.
+    repolens scan <path> [-o FILE] [--exclude PATTERN]... [--config FILE]
+    repolens check <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]...
+    repolens baseline update <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]...
+
+Exit codes: 0 success, 1 `check` found new violations, 2 a usage problem (bad
+path or arguments, a missing or wrong config or baseline, or a file that
+cannot be written). Files with syntax errors never change the exit code.
 """
 
 from __future__ import annotations
@@ -10,13 +15,22 @@ import argparse
 import sys
 from pathlib import Path
 
+from repolens import baseline as baseline_file
+from repolens.baseline import BaselineError, Fingerprint, compare, fingerprints
 from repolens.config import DEFAULT_NAME, Config, ConfigError, load_config
+from repolens.model import ScanResult
 from repolens.output import to_json
+from repolens.report import format_text
 from repolens.rules import unmatched_patterns
 from repolens.scan import scan as scan_project
 
 EXIT_OK = 0
+EXIT_VIOLATIONS = 1
 EXIT_USAGE = 2
+
+
+class UsageError(Exception):
+    """Stops the command with exit code 2. The message goes to stderr."""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -25,10 +39,30 @@ def build_parser() -> argparse.ArgumentParser:
         description="Local-first static architecture analysis for Python and Java projects.",
     )
     commands = parser.add_subparsers(dest="command")
+
     scan = commands.add_parser("scan", help="scan a project and write its import graph as JSON")
-    scan.add_argument("path", help="folder of the project to scan")
+    _add_common(scan)
     scan.add_argument("-o", "--output", metavar="FILE", help="write JSON to FILE instead of stdout")
-    scan.add_argument(
+
+    check = commands.add_parser(
+        "check", help="exit with 1 if the project breaks its rules (violations in the baseline are allowed)"
+    )
+    _add_common(check)
+    _add_baseline_option(check)
+
+    baseline = commands.add_parser("baseline", help="manage the baseline of accepted violations")
+    baseline_commands = baseline.add_subparsers(dest="baseline_command")
+    update = baseline_commands.add_parser(
+        "update", help="write all current violations to the baseline, replacing it"
+    )
+    _add_common(update)
+    _add_baseline_option(update)
+    return parser
+
+
+def _add_common(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("path", help="folder of the project to scan")
+    parser.add_argument(
         "--exclude",
         metavar="PATTERN",
         action="append",  # repeatable: each --exclude adds one pattern to a list
@@ -39,51 +73,104 @@ def build_parser() -> argparse.ArgumentParser:
             "Example: --exclude 'tests/fixtures/*'"
         ),
     )
-    scan.add_argument(
+    parser.add_argument(
         "--config",
         metavar="FILE",
-        help=f"architecture rules to check (default: {DEFAULT_NAME} in the scanned folder, if it exists)",
+        help=f"architecture rules to check (default: {DEFAULT_NAME} in the scanned folder)",
     )
-    return parser
+
+
+def _add_baseline_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--baseline",
+        metavar="FILE",
+        help=f"accepted violations (default: {baseline_file.DEFAULT_NAME} in the scanned folder)",
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)  # bad arguments: argparse exits with code 2
-    if args.command is None:
+    if args.command is None or (args.command == "baseline" and args.baseline_command is None):
         parser.print_usage(sys.stderr)
         return EXIT_USAGE
-
-    repo_root = Path(args.path)
-    if not repo_root.is_dir():
-        print(f"repolens: error: not a folder: {args.path}", file=sys.stderr)
-        return EXIT_USAGE
-
-    # Fail fast (D36): check the output location BEFORE the scan, so a typo
-    # in -o does not cost a full scan. The write below can still fail (for
-    # example no permission), and that is also exit 2.
-    if args.output:
-        output = Path(args.output)
-        if not output.parent.is_dir():
-            print(
-                f"repolens: error: cannot write {args.output}: folder does not exist",
-                file=sys.stderr,
-            )
-            return EXIT_USAGE
-        if output.is_dir():
-            print(f"repolens: error: cannot write {args.output}: it is a folder", file=sys.stderr)
-            return EXIT_USAGE
-
-    # The config is also read before the scan, for the same reason.
-    config: Config | None = None
-    config_path = Path(args.config) if args.config else repo_root / DEFAULT_NAME
     try:
-        if args.config or config_path.exists():
-            config = load_config(config_path)
-        result = scan_project(repo_root, exclude=args.exclude, config=config)
-    except ConfigError as exc:
-        print(f"repolens: error: {config_path}: {exc}", file=sys.stderr)
+        repo_root = Path(args.path)
+        if not repo_root.is_dir():
+            raise UsageError(f"not a folder: {args.path}")
+        if args.command == "scan":
+            return _scan_command(args, repo_root)
+        if args.command == "check":
+            return _check_command(args, repo_root)
+        return _baseline_update_command(args, repo_root)
+    except UsageError as exc:
+        print(f"repolens: error: {exc}", file=sys.stderr)
         return EXIT_USAGE
+
+
+def _scan_command(args: argparse.Namespace, repo_root: Path) -> int:
+    # Fail fast (D36): check the output location BEFORE the scan, so a typo
+    # in -o does not cost a full scan.
+    if args.output:
+        _check_writable(Path(args.output), args.output)
+    result = _scan(args, repo_root, _read_config(args, repo_root, required=False))
+    data = to_json(result).encode("utf-8")
+    if args.output:
+        _write(Path(args.output), args.output, data)
+    else:
+        sys.stdout.buffer.write(data)
+        sys.stdout.buffer.flush()
+    return EXIT_OK
+
+
+def _check_command(args: argparse.Namespace, repo_root: Path) -> int:
+    config = _read_config(args, repo_root, required=True)
+    # The baseline is also read before the scan, so a broken one fails fast.
+    path = Path(args.baseline) if args.baseline else repo_root / baseline_file.DEFAULT_NAME
+    accepted: frozenset[Fingerprint] | None = None
+    if args.baseline or path.exists():
+        try:
+            accepted = baseline_file.load_baseline(path)
+        except BaselineError as exc:
+            raise UsageError(f"{path}: {exc}") from None
+    result = _scan(args, repo_root, config)
+    comparison = compare(result.violations or [], accepted or frozenset())
+    _print(format_text(comparison, baseline_used=accepted is not None))
+    return EXIT_VIOLATIONS if comparison.new else EXIT_OK
+
+
+def _baseline_update_command(args: argparse.Namespace, repo_root: Path) -> int:
+    config = _read_config(args, repo_root, required=True)
+    shown = args.baseline or str(repo_root / baseline_file.DEFAULT_NAME)
+    path = Path(shown)
+    _check_writable(path, shown)
+    result = _scan(args, repo_root, config)
+    prints = {p for v in result.violations or [] for p in fingerprints(v)}
+    _write(path, shown, baseline_file.to_json(prints).encode("utf-8"))
+    count = "1 fingerprint" if len(prints) == 1 else f"{len(prints)} fingerprints"
+    _print(f"Wrote {count} to {shown}.\n")
+    return EXIT_OK
+
+
+def _read_config(args: argparse.Namespace, repo_root: Path, required: bool) -> Config | None:
+    path = Path(args.config) if args.config else repo_root / DEFAULT_NAME
+    if not args.config and not path.exists():
+        if required:
+            # Checking nothing must never pass.
+            raise UsageError(f"no rules to check: create {path} or pass --config FILE")
+        return None
+    try:
+        return load_config(path)
+    except ConfigError as exc:
+        raise UsageError(f"{path}: {exc}") from None
+
+
+def _scan(args: argparse.Namespace, repo_root: Path, config: Config | None) -> ScanResult:
+    config_path = args.config or str(repo_root / DEFAULT_NAME)
+    try:
+        result = scan_project(repo_root, exclude=args.exclude, config=config)
+    except ConfigError as exc:  # a module in two layers
+        raise UsageError(f"{config_path}: {exc}") from None
     if config is not None:
         for layer, pattern in unmatched_patterns(config, result.modules):
             print(
@@ -91,23 +178,29 @@ def main(argv: list[str] | None = None) -> int:
                 f"the pattern '{pattern}' matches no module",
                 file=sys.stderr,
             )
+    return result
 
-    # Encode to UTF-8 bytes ourselves. Writing text would let Windows turn
-    # "\n" into "\r\n" and use a non-UTF-8 console encoding, so the output
-    # would differ between machines.
-    data = to_json(result).encode("utf-8")
 
-    if args.output:
-        try:
-            Path(args.output).write_bytes(data)
-        except OSError as exc:
-            reason = exc.strerror or type(exc).__name__
-            print(f"repolens: error: cannot write {args.output}: {reason}", file=sys.stderr)
-            return EXIT_USAGE
-    else:
-        sys.stdout.buffer.write(data)
-        sys.stdout.buffer.flush()
-    return EXIT_OK
+def _check_writable(path: Path, shown: str) -> None:
+    if not path.parent.is_dir():
+        raise UsageError(f"cannot write {shown}: folder does not exist")
+    if path.is_dir():
+        raise UsageError(f"cannot write {shown}: it is a folder")
+
+
+def _write(path: Path, shown: str, data: bytes) -> None:
+    # Bytes, not text: writing text would let Windows turn "\n" into "\r\n",
+    # so the file would differ between machines.
+    try:
+        path.write_bytes(data)
+    except OSError as exc:
+        raise UsageError(f"cannot write {shown}: {exc.strerror or type(exc).__name__}") from None
+
+
+def _print(text: str) -> None:
+    # UTF-8 and "\n" on every machine, as for the JSON.
+    sys.stdout.buffer.write(text.encode("utf-8"))
+    sys.stdout.buffer.flush()
 
 
 if __name__ == "__main__":

@@ -4,11 +4,11 @@ Status words: Planned, In progress, Implemented, Tested, Released.
 
 ## Current milestone
 
-Phase 4: YAML layers and architecture rules.
+Phase 5: `check` command, baseline and GitHub Action.
 
-Status: Tested
+Status: In progress
 
-Note: Phases 1 to 3 are also Tested.
+Note: Phases 1 to 4 are Tested.
 
 ## Phase status
 
@@ -18,7 +18,7 @@ Note: Phases 1 to 3 are also Tested.
 | 2 | Dependency graph and cycle detection | Tested |
 | 3 | Java with Tree-sitter, including same-package references | Tested |
 | 4 | YAML layers and architecture rules | Tested |
-| 5 | `check` command, baseline with fingerprints, GitHub Action | Planned |
+| 5 | `check` command, baseline with fingerprints, GitHub Action | In progress |
 | 6 | Self-contained HTML report | Planned |
 | 7 | Real-world testing, documentation, release | Planned |
 
@@ -98,6 +98,7 @@ Note: Phases 1 to 3 are also Tested.
 | D70 | Owner decision: violations appear in the `scan` JSON as `violations`, with schema version 3. It is `null` without a config. The exit code stays 0; the `check` command and exit code 1 come in Phase 5. The rules file is `--config FILE`, or else `repolens.yml` in the scanned folder. The version checks in three existing tests and the two expected JSON files were updated for schema 3 (as in D48). | "Not checked" must never look like "no problems". |
 | D71 | Owner confirmed the three rules that were added while implementing Phase 4 (`[A]` in SPEC.md section 7c, now `[C]`): a layer without `may_use` may use no other layer (D67); the package of a module, with `.` for modules without one (D69); a Python folder without `__init__.py` is checked like a module and is a package. | They were not part of the approved plan, so they needed their own approval. |
 | D72 | Owner decision: the baseline is `repolens-baseline.json`, readable JSON with one entry per fingerprint (rule, source, target, edge kind), sorted, never a line number. A cycle gives one fingerprint per edge and is known only if all of them are in the baseline. While implementing: several import lines with the same fingerprint are one entry, and a broken baseline (wrong JSON, repeated key or entry, unknown rule or kind) is an error. Rejected: one hash per violation, and cycles fingerprinted by their members. | A reviewer can see in a pull request exactly what is accepted. Without line numbers, editing a file does not make old violations look new. A new edge that makes an accepted loop bigger is still caught. |
+| D73 | Owner decision: `repolens check` prints one line per new violation and a summary, and exits 1 if there is a new violation, else 0. `repolens baseline update` writes all current violations to the baseline. Both need a config (exit 2 without one), and both use `repolens-baseline.json` in the scanned folder unless `--baseline FILE` is given. Fixed violations still in the baseline only give a note. Syntax errors never change the exit code. While implementing: a loop is printed as one line plus one indented line per edge, and a broken baseline fails before the scan. | Checking nothing must never pass. Failing on fixed violations would punish people for fixing things. |
 
 ## Verification log
 
