@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'sha256-f5nrs1D31VhIN/W72Hm0lTWs8roG71UWDTJqSIc75NE='; script-src 'sha256-vTmQ0FQGVWS1jH0dX6cD9+PfSocRJGmnU5yaoPQlnXM='; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="generator" content="RepoLens 0.0.1">
+<title>RepoLens report: rules_project</title>
+<link rel="icon" href="data:,">
+<style>/* RepoLens report. System fonts only; light and dark follow the system setting.
+   Every text colour has a contrast of at least 4.5:1 on its background (WCAG 2.1 AA). */
+:root {
+  color-scheme: light dark;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
+  --bg: #ffffff;
+  --surface: #f6f8fa;
+  --text: #1f2328;
+  --muted: #59636e;
+  --border: #d1d9e0;
+  --accent: #0969da;
+  --focus: #0969da;
+  --status-critical: #cf222e;
+  --status-warning: #9a6700;
+  --edge: #6e7781;
+  --node-fill: #ffffff;
+  --node-stroke: #59636e;
+  --selected-fill: #ddf4ff;
+  --match-fill: #fff8c5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --surface: #151b23;
+    --text: #f0f6fc;
+    --muted: #9198a1;
+    --border: #3d444d;
+    --accent: #4493f8;
+    --focus: #4493f8;
+    --status-critical: #f85149;
+    --status-warning: #d29922;
+    --edge: #8b949e;
+    --node-fill: #151b23;
+    --node-stroke: #9198a1;
+    --selected-fill: #1b3a5f;
+    --match-fill: #3b2e00;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--sans); }
+code { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.page { max-width: 1440px; margin: 0 auto; padding: 0 16px; }
+.page-header { padding-top: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+main.page { padding-bottom: 48px; }
+@media (min-width: 768px) { .page { padding-left: 32px; padding-right: 32px; } }
+
+h1 { font-size: 22px; line-height: 1.3; font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
+h1 code { font-size: inherit; }
+h2 { font-size: 18px; font-weight: 600; margin: 32px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+h3 { font-size: 15px; font-weight: 600; margin: 24px 0 8px; }
+p { margin: 8px 0; max-width: 80ch; }
+nav ul { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+
+.summary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 24px; margin: 0; }
+.summary dt { color: var(--muted); }
+.summary dd { margin: 0; }
+@media (max-width: 560px) {
+  .summary { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .summary dd { margin-bottom: 8px; }
+}
+
+/* Tables scroll sideways on narrow screens instead of squeezing the code. */
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 4px; margin: 8px 0 16px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 6px 10px; border-top: 1px solid var(--border); }
+thead th { border-top: 0; background: var(--surface); font-weight: 600; white-space: nowrap; }
+th[scope="rowgroup"] { background: var(--surface); font-weight: 600; overflow-wrap: anywhere; }
+td code { overflow-wrap: break-word; }  /* breaks at <wbr> first, so names stay readable */
+.to { white-space: nowrap; }
+@media (max-width: 600px) { td { min-width: 9em; } td.num, td.status-new, td.status-known { min-width: 0; } }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num { min-width: 0; }
+.evidence { white-space: pre-wrap; }
+.status-new { color: var(--status-critical); font-weight: 600; white-space: nowrap; }
+.status-known { color: var(--muted); white-space: nowrap; }
+
+/* Column header buttons, added by the script. */
+button.sort { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button.sort:hover { text-decoration: underline; }
+th[aria-sort="ascending"] button.sort::after { content: " \25B2"; font-size: 10px; }
+th[aria-sort="descending"] button.sort::after { content: " \25BC"; font-size: 10px; }
+
+.search { margin: 12px 0; }
+.search label { display: block; font-weight: 600; margin-bottom: 4px; }
+.search input {
+  font: inherit; width: 100%; max-width: 360px; padding: 6px 8px;
+  color: var(--text); background: var(--bg); border: 1px solid var(--node-stroke); border-radius: 4px;
+}
+
+.legend { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.legend svg { flex: none; }
+
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 1024px) { .map-layout.with-panel { grid-template-columns: minmax(0, 1fr) 360px; } }
+.map-scroll { overflow: auto; max-height: 75vh; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); }
+.map-scroll svg { display: block; margin: 0 auto; }
+.panel { border: 1px solid var(--border); border-radius: 4px; padding: 12px 16px; background: var(--surface); min-width: 0; }
+@media (min-width: 1024px) { .panel { max-height: 75vh; overflow: auto; } }
+.panel h3 { margin-top: 0; overflow-wrap: anywhere; }
+.panel h4 { font-size: 14px; margin: 16px 0 4px; }
+.panel ul { list-style: none; margin: 0; padding: 0; }
+.panel li { padding: 6px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.panel li > * { display: block; }
+.panel button { font: inherit; color: var(--accent); background: none; border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+.panel button:hover { background: var(--bg); }
+
+/* The map. Colour is never the only signal: loops have the label "cycle",
+   rule breakers are dashed. */
+svg text { font-family: var(--mono); }
+.node .box { fill: var(--node-fill); stroke: var(--node-stroke); stroke-width: 1; }
+.node text { fill: var(--text); font-size: 12px; }
+.node[role="button"] { cursor: pointer; }
+.node:focus { outline: none; }
+.node .ring { fill: none; stroke: var(--focus); stroke-width: 2; visibility: hidden; }
+.node:focus-visible .ring { visibility: visible; }
+.node:hover .box { stroke: var(--text); }
+.node.match .box { fill: var(--match-fill); stroke: var(--accent); stroke-width: 3; }
+.node.selected .box { fill: var(--selected-fill); stroke: var(--text); stroke-width: 3; }
+.edge path { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+.edge.violation path { stroke: var(--status-warning); stroke-width: 2; }
+.edge.cycle path { stroke: var(--status-critical); stroke-width: 2; }
+.edge.related path { stroke-width: 3; }
+.has-selection .edge:not(.related) path { opacity: 0.25; }
+.edge-label rect { fill: var(--bg); }
+.edge-label text { fill: var(--muted); font-size: 11px; }
+.edge-label.violation text { fill: var(--status-warning); }
+.edge-label.cycle text { fill: var(--status-critical); font-weight: 600; }
+.arrow { fill: var(--edge); }
+.arrow-cycle { fill: var(--status-critical); }
+.arrow-violation { fill: var(--status-warning); }
+.band { fill: var(--surface); }
+.band-name {
+  fill: var(--muted); font-family: var(--sans); font-size: 12px; font-weight: 600;
+  stroke: var(--surface); stroke-width: 4px; paint-order: stroke;  /* a halo over arrows */
+}
+</style>
+</head>
+<body>
+<header class="page page-header">
+<h1>RepoLens report: <code>rules_project</code></h1>
+<p class="muted">Static scan by RepoLens 0.0.1. No code was run.</p>
+<nav aria-label="Sections"><ul><li><a href="#summary">Summary</a></li><li><a href="#violations">Violations</a></li><li><a href="#cycles">Cycles</a></li><li><a href="#map">Dependency map</a></li><li><a href="#modules">Modules</a></li><li><a href="#problems">Problems</a></li></ul></nav>
+</header>
+<main class="page">
+<section id="summary" aria-labelledby="summary-h">
+<h2 id="summary-h">Summary</h2>
+<dl class="summary">
+<dt>Folder</dt><dd><code>rules_project</code></dd>
+<dt>Modules</dt><dd>8 modules (Python 8)</dd>
+<dt>Packages</dt><dd>4</dd>
+<dt>Counted dependencies</dt><dd>4 (local imports and same-package uses)</dd>
+<dt>Cycles between modules</dt><dd>0</dd>
+<dt>Loops between packages</dt><dd>1</dd>
+<dt>Rules</dt><dd>3 new violations in repolens.yml. No baseline was used.</dd>
+<dt>Unresolved imports</dt><dd>0</dd>
+<dt>Files with errors</dt><dd>0</dd>
+<dt>Observations</dt><dd>0</dd>
+</dl>
+</section>
+<section id="violations" aria-labelledby="violations-h">
+<h2 id="violations-h">Violations</h2>
+<p>Checked with <code>repolens.yml</code>. Layers: controller, service, repository. no_cycles: <code>packages</code>. New violations come first; they fail <code>repolens check</code>.</p>
+<div class="table-wrap" role="region" aria-labelledby="violations-h" tabindex="0">
+<table class="grouped" aria-labelledby="violations-h">
+<thead><tr><th scope="col">Status</th><th scope="col">Rule</th><th scope="col">Dependency</th><th scope="col">Location</th><th scope="col">Evidence</th></tr></thead>
+<tbody><tr><td class="status-new">new</td><td>layers<br><span class="muted">controller may not use repository</span></td><td><code>app.<wbr>controller.<wbr>web</code> <span class="to">-&gt;</span> <code>app.<wbr>repository.<wbr>orders</code></td><td><code>app/<wbr>controller/<wbr>web.<wbr>py:1</code></td><td><code class="evidence">from app.repository import orders</code></td></tr></tbody>
+<tbody><tr><td class="status-new">new</td><td>layers<br><span class="muted">repository may not use service</span></td><td><code>app.<wbr>repository.<wbr>orders</code> <span class="to">-&gt;</span> <code>app.<wbr>service.<wbr>prices</code></td><td><code>app/<wbr>repository/<wbr>orders.<wbr>py:3</code></td><td><code class="evidence">from app.service import prices</code></td></tr></tbody>
+<tbody><tr><th scope="rowgroup" colspan="5">Loop between packages app.repository, app.service: 2 dependencies</th></tr><tr><td class="status-new">new</td><td>no_cycles</td><td><code>app.<wbr>repository.<wbr>orders</code> <span class="to">-&gt;</span> <code>app.<wbr>service.<wbr>prices</code></td><td><code>app/<wbr>repository/<wbr>orders.<wbr>py:3</code></td><td><code class="evidence">from app.service import prices</code></td></tr><tr><td class="status-new">new</td><td>no_cycles</td><td><code>app.<wbr>service.<wbr>checkout</code> <span class="to">-&gt;</span> <code>app.<wbr>repository.<wbr>orders</code></td><td><code>app/<wbr>service/<wbr>checkout.<wbr>py:1</code></td><td><code class="evidence">from app.repository import orders</code></td></tr></tbody>
+</table>
+</div>
+</section>
+<section id="cycles" aria-labelledby="cycles-h">
+<h2 id="cycles-h">Cycles</h2>
+<h3 id="module-cycles-h">Cycles between modules</h3>
+<p>No cycles between modules.</p>
+<h3 id="package-loops-h">Loops between packages</h3>
+<p>Packages that use each other, even when no single module comes back to itself. These are the arrows labelled (cycle) in the dependency map.</p>
+<div class="table-wrap" role="region" aria-labelledby="package-loops-h" tabindex="0">
+<table class="grouped" aria-labelledby="package-loops-h">
+<thead><tr><th scope="col">Dependency</th><th scope="col">Location</th><th scope="col">Evidence</th></tr></thead>
+<tbody><tr><th scope="rowgroup" colspan="3">Loop 1: app.repository, app.service</th></tr><tr><td><code>app.<wbr>repository.<wbr>orders</code> <span class="to">-&gt;</span> <code>app.<wbr>service.<wbr>prices</code></td><td><code>app/<wbr>repository/<wbr>orders.<wbr>py:3</code></td><td><code class="evidence">from app.service import prices</code></td></tr><tr><td><code>app.<wbr>service.<wbr>checkout</code> <span class="to">-&gt;</span> <code>app.<wbr>repository.<wbr>orders</code></td><td><code>app/<wbr>service/<wbr>checkout.<wbr>py:1</code></td><td><code class="evidence">from app.repository import orders</code></td></tr></tbody>
+</table>
+</div>
+</section>
+<section id="map" aria-labelledby="map-h">
+<h2 id="map-h">Dependency map</h2>
+<p>One box per package. An arrow from A to B means that modules in A use modules in B; the number counts those dependencies. Rows are the layers of <code>repolens.yml</code>, in the order of the file. A package with modules in more than one layer has a box in each, named <code>package [layer]</code>.</p>
+<form id="search" class="search" role="search" hidden><label for="search-input">Find a package or module</label><input id="search-input" type="search" autocomplete="off" spellcheck="false"><p id="search-status" class="muted" aria-live="polite"></p></form>
+<ul class="legend" aria-label="Legend"><li><svg class="sample" width="119" height="20" viewBox="0 0 119 20" aria-hidden="true"><g class="edge "><path d="M2 10H40"/></g><g class="edge-label "><text x="46" y="10" dominant-baseline="central">3</text></g></svg><span>Dependencies between two packages, with their number</span></li><li><svg class="sample" width="119" height="20" viewBox="0 0 119 20" aria-hidden="true"><g class="edge cycle"><path d="M2 10H40"/></g><g class="edge-label cycle"><text x="46" y="10" dominant-baseline="central">3 (cycle)</text></g></svg><span>Part of a loop between packages: red, labelled (cycle)</span></li><li><svg class="sample" width="119" height="20" viewBox="0 0 119 20" aria-hidden="true"><g class="edge violation"><path d="M2 10H40" stroke-dasharray="6 4"/></g><g class="edge-label violation"><text x="46" y="10" dominant-baseline="central">3</text></g></svg><span>Holds a dependency that breaks a rule: orange, dashed</span></li></ul>
+<noscript><p>Turn on JavaScript to select a package and to search. The tables below hold the same information.</p></noscript>
+<div class="map-layout">
+<div class="map-scroll" role="region" aria-label="Dependency map, scrollable" tabindex="0">
+<svg id="map-svg" class="map" width="288" height="544" viewBox="0 0 288 544" role="group" aria-labelledby="map-title" aria-describedby="map-desc">
+<title id="map-title">Dependency map of rules_project</title>
+<desc id="map-desc">4 boxes and 4 arrows. The tables of this report hold the same information.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path class="arrow" d="M0 0L10 5L0 10z"/></marker><marker id="arrow-cycle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path class="arrow-cycle" d="M0 0L10 5L0 10z"/></marker><marker id="arrow-violation" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path class="arrow-violation" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="band" x="4" y="34" width="280" height="70" rx="4"/>
+<rect class="band" x="4" y="170" width="280" height="70" rx="4"/>
+<rect class="band" x="4" y="306" width="280" height="70" rx="4"/>
+<rect class="band" x="4" y="442" width="280" height="70" rx="4"/>
+<g class="edge" data-source="n1" data-target="n3"><title>app.controller -&gt; app.service: 1 dependency</title><path d="M165 96 C165 148 163 148 163 200" marker-end="url(#arrow)"/></g>
+<g class="edge violation" data-source="n1" data-target="n2"><title>app.controller -&gt; app.repository: 1 dependency, breaks a rule</title><path d="M122 96 C122 148 78 148 78 200 C78 216 78 216 78 232 C78 284 111 284 111 336" stroke-dasharray="6 4" marker-end="url(#arrow-violation)"/></g>
+<g class="edge cycle violation" data-source="n2" data-target="n3"><title>app.repository -&gt; app.service: 1 dependency, part of a loop between packages, breaks a rule</title><path d="M175 336 C175 284 181 284 181 232" stroke-dasharray="6 4" marker-end="url(#arrow-cycle)"/></g>
+<g class="edge cycle violation" data-source="n3" data-target="n2"><title>app.service -&gt; app.repository: 1 dependency, part of a loop between packages, breaks a rule</title><path d="M145 232 C145 284 143 284 143 336" stroke-dasharray="6 4" marker-end="url(#arrow-cycle)"/></g>
+<g class="edge-label" data-source="n1" data-target="n3"><rect x="157" y="140" width="15" height="16" rx="2"/><text x="164" y="148" text-anchor="middle" dominant-baseline="central">1</text></g>
+<g class="edge-label violation" data-source="n1" data-target="n2"><rect x="71" y="208" width="15" height="16" rx="2"/><text x="78" y="216" text-anchor="middle" dominant-baseline="central">1</text></g>
+<g class="edge-label cycle violation" data-source="n2" data-target="n3"><rect x="141" y="297" width="71" height="16" rx="2"/><text x="176" y="305" text-anchor="middle" dominant-baseline="central">1 (cycle)</text></g>
+<g class="edge-label cycle violation" data-source="n3" data-target="n2"><rect x="109" y="276" width="71" height="16" rx="2"/><text x="144" y="284" text-anchor="middle" dominant-baseline="central">1 (cycle)</text></g>
+<text class="band-name" x="24" y="52">controller</text>
+<text class="band-name" x="24" y="188">service</text>
+<text class="band-name" x="24" y="324">repository</text>
+<text class="band-name" x="24" y="460">not in a layer</text>
+<g class="node" id="node-n0" data-node="n0"><title>app: 1 module</title><rect class="ring" x="116" y="468" width="55" height="40" rx="5"/><rect class="box" x="120" y="472" width="47" height="32" rx="3"/><text x="143" y="488" text-anchor="middle" dominant-baseline="central">app</text></g>
+<g class="node" id="node-n1" data-node="n1"><title>app.controller: 2 modules</title><rect class="ring" x="75" y="60" width="137" height="40" rx="5"/><rect class="box" x="79" y="64" width="129" height="32" rx="3"/><text x="143" y="80" text-anchor="middle" dominant-baseline="central">app.controller</text></g>
+<g class="node" id="node-n2" data-node="n2"><title>app.repository: 2 modules</title><rect class="ring" x="75" y="332" width="137" height="40" rx="5"/><rect class="box" x="79" y="336" width="129" height="32" rx="3"/><text x="143" y="352" text-anchor="middle" dominant-baseline="central">app.repository</text></g>
+<g class="node" id="node-n3" data-node="n3"><title>app.service: 3 modules</title><rect class="ring" x="106" y="196" width="115" height="40" rx="5"/><rect class="box" x="110" y="200" width="107" height="32" rx="3"/><text x="163" y="216" text-anchor="middle" dominant-baseline="central">app.service</text></g>
+</svg>
+</div>
+<aside id="panel" class="panel" aria-label="Package details" tabindex="0" hidden>
+<p id="panel-status" class="visually-hidden" aria-live="polite"></p>
+<div id="panel-body"><p class="muted">Select a package in the map to see its modules and their dependencies.</p></div>
+</aside>
+</div>
+</section>
+<section id="modules" aria-labelledby="modules-h">
+<h2 id="modules-h">Modules</h2>
+<p>Imports in and out count dependencies between modules of this project (local imports and same-package uses), as in the map. Select a column header to sort.</p>
+<p id="modules-status" class="muted" aria-live="polite"></p>
+<div class="table-wrap" role="region" aria-labelledby="modules-h" tabindex="0">
+<table id="modules-table" class="sortable" aria-labelledby="modules-h">
+<thead><tr><th scope="col" data-sort="text" aria-sort="ascending">Id</th><th scope="col" data-sort="text">Language</th><th scope="col" data-sort="text">Path</th><th scope="col" data-sort="number" class="num">Imports in</th><th scope="col" data-sort="number" class="num">Imports out</th></tr></thead>
+<tbody>
+<tr><td><code>app</code></td><td>Python</td><td><code>app/<wbr>__init__.<wbr>py</code></td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>app.<wbr>controller</code></td><td>Python</td><td><code>app/<wbr>controller/<wbr>__init__.<wbr>py</code></td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>app.<wbr>controller.<wbr>web</code></td><td>Python</td><td><code>app/<wbr>controller/<wbr>web.<wbr>py</code></td><td class="num">0</td><td class="num">2</td></tr>
+<tr><td><code>app.<wbr>repository</code></td><td>Python</td><td><code>app/<wbr>repository/<wbr>__init__.<wbr>py</code></td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>app.<wbr>repository.<wbr>orders</code></td><td>Python</td><td><code>app/<wbr>repository/<wbr>orders.<wbr>py</code></td><td class="num">2</td><td class="num">1</td></tr>
+<tr><td><code>app.<wbr>service</code></td><td>Python</td><td><code>app/<wbr>service/<wbr>__init__.<wbr>py</code></td><td class="num">0</td><td class="num">0</td></tr>
+<tr><td><code>app.<wbr>service.<wbr>checkout</code></td><td>Python</td><td><code>app/<wbr>service/<wbr>checkout.<wbr>py</code></td><td class="num">1</td><td class="num">1</td></tr>
+<tr><td><code>app.<wbr>service.<wbr>prices</code></td><td>Python</td><td><code>app/<wbr>service/<wbr>prices.<wbr>py</code></td><td class="num">1</td><td class="num">0</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="problems" aria-labelledby="problems-h">
+<h2 id="problems-h">Problems</h2>
+<p>What RepoLens could not understand. Unresolved imports point into this project, but to a module that does not exist.</p>
+<h3 id="unresolved-h">Unresolved imports</h3>
+<p>None.</p>
+<h3 id="errors-h">Files with errors</h3>
+<p>None.</p>
+<h3 id="observations-h">Observations</h3>
+<p>None.</p>
+</section>
+</main>
+<script type="application/json" id="report-data">{"map":{"drawn":true,"edges":[{"cycle":false,"edges":[0],"source":"n1","target":"n2","violation":true},{"cycle":false,"edges":[1],"source":"n1","target":"n3","violation":false},{"cycle":true,"edges":[2],"source":"n2","target":"n3","violation":true},{"cycle":true,"edges":[4],"source":"n3","target":"n2","violation":true}],"nodes":[{"id":"n0","in":[],"inside":[],"label":"app","language":"python","layer":"not in a layer","members":["app"],"out":[],"package":"app"},{"id":"n1","in":[],"inside":[],"label":"app.controller","language":"python","layer":"controller","members":["app.controller","app.controller.web"],"out":[0,1],"package":"app.controller"},{"id":"n2","in":[0,4],"inside":[],"label":"app.repository","language":"python","layer":"repository","members":["app.repository","app.repository.orders"],"out":[2],"package":"app.repository"},{"id":"n3","in":[1,2],"inside":[],"label":"app.service","language":"python","layer":"service","members":["app.service","app.service.checkout","app.service.prices"],"out":[4],"package":"app.service"}]},"scan":{"cycles":[],"edges":[{"classification":"local","evidence":{"file":"app/controller/web.py","line":1,"text":"from app.repository import orders"},"kind":"import","source":"app.controller.web","target":"app.repository.orders"},{"classification":"local","evidence":{"file":"app/controller/web.py","line":2,"text":"from app.service import checkout"},"kind":"import","source":"app.controller.web","target":"app.service.checkout"},{"classification":"local","evidence":{"file":"app/repository/orders.py","line":3,"text":"from app.service import prices"},"kind":"import","source":"app.repository.orders","target":"app.service.prices"},{"classification":"stdlib","evidence":{"file":"app/repository/orders.py","line":1,"text":"import sqlite3"},"kind":"import","source":"app.repository.orders","target":"sqlite3"},{"classification":"local","evidence":{"file":"app/service/checkout.py","line":1,"text":"from app.repository import orders"},"kind":"import","source":"app.service.checkout","target":"app.repository.orders"}],"errors":[],"language_roots":{"python":["."]},"modules":[{"id":"app","language":"python","path":"app/__init__.py"},{"id":"app.controller","language":"python","path":"app/controller/__init__.py"},{"id":"app.controller.web","language":"python","path":"app/controller/web.py"},{"id":"app.repository","language":"python","path":"app/repository/__init__.py"},{"id":"app.repository.orders","language":"python","path":"app/repository/orders.py"},{"id":"app.service","language":"python","path":"app/service/__init__.py"},{"id":"app.service.checkout","language":"python","path":"app/service/checkout.py"},{"id":"app.service.prices","language":"python","path":"app/service/prices.py"}],"observations":[],"schema_version":3,"violations":[{"classification":"local","evidence":{"file":"app/controller/web.py","line":1,"text":"from app.repository import orders"},"kind":"import","rule":"layers","source":"app.controller.web","source_layer":"controller","target":"app.repository.orders","target_layer":"repository"},{"classification":"local","evidence":{"file":"app/repository/orders.py","line":3,"text":"from app.service import prices"},"kind":"import","rule":"layers","source":"app.repository.orders","source_layer":"repository","target":"app.service.prices","target_layer":"service"},{"edges":[{"classification":"local","evidence":{"file":"app/repository/orders.py","line":3,"text":"from app.service import prices"},"kind":"import","source":"app.repository.orders","target":"app.service.prices"},{"classification":"local","evidence":{"file":"app/service/checkout.py","line":1,"text":"from app.repository import orders"},"kind":"import","source":"app.service.checkout","target":"app.repository.orders"}],"level":"packages","members":["app.repository","app.service"],"rule":"no_cycles"}]},"violation_status":["new","new","new"]}</script>
+<script>/* RepoLens report: optional extras.
+ *
+ * The report can be read without this script: the tables and the map are
+ * plain HTML and SVG. The script only adds three things:
+ *   1. sorting a table by clicking (or pressing Enter on) a column header,
+ *   2. a side panel with the modules and dependencies of a selected package,
+ *   3. a search box that highlights packages and filters the modules table.
+ * It makes no network request. All text is set with textContent, never with
+ * innerHTML, so text copied from the scanned code can never become markup.
+ */
+(function () {
+  "use strict";
+
+  // The scan data, embedded by RepoLens as JSON (see html_report.py).
+  const data = JSON.parse(document.getElementById("report-data").textContent);
+  const edges = data.scan.edges;
+
+  // Path of each module, to show next to its id in the panel.
+  const pathOf = new Map();
+  for (const module of data.scan.modules) {
+    pathOf.set(module.language + " " + module.id, module.path);
+  }
+
+  // Create an element. children can be text or other elements.
+  function el(tag, className, ...children) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    for (const child of children) {
+      element.append(child);
+    }
+    return element;
+  }
+
+  function count(number, noun, plural) {
+    return number + " " + (number === 1 ? noun : plural || noun + "s");
+  }
+
+  // 1. Sortable tables -----------------------------------------------------
+
+  function setupSorting(table) {
+    const body = table.tBodies[0];
+    // Remember the first order (sorted by id), to break ties the same way every time.
+    Array.from(body.rows).forEach((row, index) => { row.dataset.order = index; });
+    for (const th of table.querySelectorAll("thead th[data-sort]")) {
+      const button = el("button", "sort", th.textContent);
+      button.type = "button";
+      th.textContent = "";
+      th.append(button);
+      button.addEventListener("click", () => sortBy(table, th));
+    }
+  }
+
+  function sortBy(table, th) {
+    const column = th.cellIndex;
+    const numeric = th.dataset.sort === "number";
+    const ascending = th.getAttribute("aria-sort") !== "ascending";
+    for (const other of table.querySelectorAll("thead th")) other.removeAttribute("aria-sort");
+    th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+
+    const value = (row) => {
+      const text = row.cells[column].textContent;
+      return numeric ? Number(text) : text;
+    };
+    const rows = Array.from(table.tBodies[0].rows);
+    rows.sort((a, b) => {
+      const x = value(a);
+      const y = value(b);
+      const order = x < y ? -1 : x > y ? 1 : Number(a.dataset.order) - Number(b.dataset.order);
+      return ascending ? order : -order;
+    });
+    table.tBodies[0].append(...rows); // append moves the rows into the new order
+  }
+
+  for (const table of document.querySelectorAll("table.sortable")) setupSorting(table);
+
+  // 2. Map and side panel --------------------------------------------------
+
+  const svg = document.getElementById("map-svg");
+  const panel = document.getElementById("panel");
+  const nodes = new Map(data.map.nodes.map((node) => [node.id, node]));
+  let selected = null;
+
+  function edgeItem(index) {
+    const edge = edges[index];
+    const kind = edge.kind === "import" ? "" : " [" + edge.kind + "]";
+    return el(
+      "li",
+      "",
+      el("code", "", edge.source + " -> " + edge.target + kind),
+      el("code", "muted", edge.evidence.file + ":" + edge.evidence.line),
+      el("code", "evidence", edge.evidence.text)
+    );
+  }
+
+  function edgeList(title, indices) {
+    const list = el("ul", "");
+    for (const index of indices) list.append(edgeItem(index));
+    const parts = [el("h4", "", title + " (" + indices.length + ")")];
+    parts.push(indices.length ? list : el("p", "muted", "None."));
+    return parts;
+  }
+
+  function showPanel(node) {
+    const body = document.getElementById("panel-body");
+    const modules = el("ul", "");
+    for (const id of node.members) {
+      const path = pathOf.get(node.language + " " + id);
+      const where = path ? el("code", "muted", path) : el("span", "muted", "folder without __init__.py");
+      modules.append(el("li", "", el("code", "", id), where));
+    }
+    const language = { python: "Python", java: "Java" }[node.language] || node.language;
+    const facts = language + " package" + (node.layer ? ", layer " + node.layer : "") + ".";
+    const close = el("button", "", "Clear selection");
+    close.type = "button";
+    close.addEventListener("click", () => select(null));
+    body.replaceChildren(
+      el("h3", "", node.label),
+      el("p", "", facts + " " + count(node.members.length, "module") + ". "),
+      close,
+      el("h4", "", "Modules"),
+      modules,
+      ...edgeList("Uses other packages", node.out),
+      ...edgeList("Used by other packages", node.in),
+      ...edgeList("Inside this package", node.inside)
+    );
+  }
+
+  function select(id) {
+    selected = id === selected ? null : id; // selecting the same box again clears it
+    svg.classList.toggle("has-selection", selected !== null);
+    for (const g of svg.querySelectorAll(".node")) {
+      const on = g.dataset.node === selected;
+      g.classList.toggle("selected", on);
+      g.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    for (const g of svg.querySelectorAll(".edge")) {
+      g.classList.toggle("related", g.dataset.source === selected || g.dataset.target === selected);
+    }
+    const status = document.getElementById("panel-status");
+    if (selected === null) {
+      document.getElementById("panel-body").replaceChildren(
+        el("p", "muted", "Select a package in the map to see its modules and their dependencies.")
+      );
+      status.textContent = "Selection cleared.";
+    } else {
+      showPanel(nodes.get(selected));
+      status.textContent = "Showing package " + nodes.get(selected).label + ".";
+    }
+  }
+
+  if (svg && panel) {
+    panel.hidden = false;
+    // The panel's column exists only when there is a panel to show in it.
+    panel.parentElement.classList.add("with-panel");
+    for (const g of svg.querySelectorAll(".node")) {
+      const node = nodes.get(g.dataset.node);
+      // Boxes become buttons only now: without the script they would do nothing.
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("role", "button");
+      g.setAttribute("aria-pressed", "false");
+      g.setAttribute("aria-label", "Package " + node.label + ", " + count(node.members.length, "module"));
+      g.addEventListener("click", () => select(node.id));
+      g.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault(); // Space would scroll the page
+          select(node.id);
+        }
+      });
+    }
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && selected !== null) select(null);
+    });
+  }
+
+  // 3. Search --------------------------------------------------------------
+
+  const form = document.getElementById("search");
+  const input = document.getElementById("search-input");
+  const table = document.getElementById("modules-table");
+  const rows = table ? Array.from(table.tBodies[0].rows) : [];
+  // What a row can be found by: module id and path.
+  const rowText = rows.map((row) => (row.cells[0].textContent + " " + row.cells[2].textContent).toLowerCase());
+
+  function search() {
+    const query = input.value.trim().toLowerCase();
+    let packages = 0;
+    if (svg) {
+      for (const g of svg.querySelectorAll(".node")) {
+        const node = nodes.get(g.dataset.node);
+        const hit =
+          query !== "" &&
+          (node.label.toLowerCase().includes(query) ||
+            node.members.some((id) => id.toLowerCase().includes(query)));
+        g.classList.toggle("match", hit);
+        if (hit) packages += 1;
+      }
+    }
+    let shown = 0;
+    rows.forEach((row, index) => {
+      row.hidden = query !== "" && !rowText[index].includes(query);
+      if (!row.hidden) shown += 1;
+    });
+    const moduleStatus = document.getElementById("modules-status");
+    moduleStatus.textContent = query === "" ? "" : "Showing " + shown + " of " + count(rows.length, "module") + ".";
+    const parts = [];
+    if (svg) parts.push(count(packages, "package") + " in the map");
+    parts.push(count(shown, "module") + " in the modules table");
+    document.getElementById("search-status").textContent = query === "" ? "" : parts.join(" and ") + " match.";
+  }
+
+  if (form && input) {
+    form.hidden = false;
+    form.addEventListener("submit", (event) => event.preventDefault());
+    input.addEventListener("input", search);
+  }
+})();
+</script>
+</body>
+</html>

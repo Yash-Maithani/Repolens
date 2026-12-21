@@ -25,6 +25,11 @@ repolens = "repolens.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# The HTML report's template, CSS and JavaScript are read at run time, so
+# they must be inside the installed package.
+[tool.setuptools.package-data]
+repolens = ["templates/*.html", "templates/*.css", "templates/*.js"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # tests/fixtures holds small sample projects, not tests. Some of their files
