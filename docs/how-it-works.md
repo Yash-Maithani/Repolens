@@ -119,7 +119,15 @@ The list says what is allowed, not what is forbidden. So a dependency nobody tho
 
 **Loops between packages.** In the same project, `service.checkout` uses `repository.orders`, and `repository.orders` uses `service.prices`. No module gets back to itself, so there is no cycle of modules. But the two packages need each other. `check_cycles` finds this by replacing every module with its package and running the same algorithm as in section 3 (test `test_no_cycles_packages`).
 
-## 6. Read the code in this order
+## 6. The baseline
+
+File: `src/repolens/baseline.py`.
+
+A baseline only works if an old violation is recognised after the code changes. So it stores what the violation IS, not where it is: rule, source, target and edge kind (a fingerprint). Add two lines at the top of `web.py`, and the violation moves from line 1 to line 3, but its fingerprint stays the same (test `test_only_new_violations_fail`).
+
+A loop has one fingerprint per edge, and it counts as known only if every edge is in the baseline. RepoLens itself shows why. Its packages `repolens`, `repolens.java` and `repolens.python` need each other, and `repolens-baseline.json` accepts this loop with its 13 edges. If someone adds a 14th edge, the loop gets worse, and `check` fails (test `test_a_bigger_loop_is_new`).
+
+## 7. Read the code in this order
 
 1. `src/repolens/model.py`: the data structures everything else uses.
 2. `src/repolens/scanner.py`: finds the `.py` and `.java` files.
@@ -132,5 +140,6 @@ The list says what is allowed, not what is forbidden. So a dependency nobody tho
 9. `src/repolens/java/`: `parser.py`, `extractor.py`, `modules.py`, `resolver.py`, then `analyzer.py`. Section 4 of this guide.
 10. `src/repolens/config.py` and `src/repolens/rules.py`: section 5 of this guide.
 11. `src/repolens/scan.py`: joins the Python and the Java result and checks the rules.
-12. `src/repolens/cli.py`: the `repolens scan` command.
-13. `tests/test_resolver.py`, `tests/test_graph.py` and `tests/test_java_same_package.py`: the examples used in this guide.
+12. `src/repolens/baseline.py` and `src/repolens/report.py`: section 6 of this guide, and what `check` prints.
+13. `src/repolens/cli.py`: the commands.
+14. `tests/test_resolver.py`, `tests/test_graph.py` and `tests/test_java_same_package.py`: the examples used in this guide.

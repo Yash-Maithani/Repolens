@@ -6,9 +6,9 @@ Status words: Planned, In progress, Implemented, Tested, Released.
 
 Phase 5: `check` command, baseline and GitHub Action.
 
-Status: In progress
+Status: Tested
 
-Note: Phases 1 to 4 are Tested.
+Note: Phases 1 to 4 are also Tested. The CI job `architecture` has not run yet.
 
 ## Phase status
 
@@ -18,7 +18,7 @@ Note: Phases 1 to 4 are Tested.
 | 2 | Dependency graph and cycle detection | Tested |
 | 3 | Java with Tree-sitter, including same-package references | Tested |
 | 4 | YAML layers and architecture rules | Tested |
-| 5 | `check` command, baseline with fingerprints, GitHub Action | In progress |
+| 5 | `check` command, baseline with fingerprints, GitHub Action | Tested |
 | 6 | Self-contained HTML report | Planned |
 | 7 | Real-world testing, documentation, release | Planned |
 
@@ -100,6 +100,7 @@ Note: Phases 1 to 4 are Tested.
 | D72 | Owner decision: the baseline is `repolens-baseline.json`, readable JSON with one entry per fingerprint (rule, source, target, edge kind), sorted, never a line number. A cycle gives one fingerprint per edge and is known only if all of them are in the baseline. While implementing: several import lines with the same fingerprint are one entry, and a broken baseline (wrong JSON, repeated key or entry, unknown rule or kind) is an error. Rejected: one hash per violation, and cycles fingerprinted by their members. | A reviewer can see in a pull request exactly what is accepted. Without line numbers, editing a file does not make old violations look new. A new edge that makes an accepted loop bigger is still caught. |
 | D73 | Owner decision: `repolens check` prints one line per new violation and a summary, and exits 1 if there is a new violation, else 0. `repolens baseline update` writes all current violations to the baseline. Both need a config (exit 2 without one), and both use `repolens-baseline.json` in the scanned folder unless `--baseline FILE` is given. Fixed violations still in the baseline only give a note. Syntax errors never change the exit code. While implementing: a loop is printed as one line plus one indented line per edge, and a broken baseline fails before the scan. | Checking nothing must never pass. Failing on fixed violations would punish people for fixing things. |
 | D74 | Owner decision: `repolens check --format github` writes each new violation as a GitHub error annotation on its file and line, escaped like GitHub's own toolkit. While implementing: a loop gives one annotation per edge; file paths get the scanned folder relative to the current folder in front (GitHub needs paths from the repository root), or nothing if the folder is outside it; the stale-baseline note becomes a notice. | Violations then show on the exact line of the pull request diff. |
+| D75 | Owner decision: `action.yml` is a composite action that installs RepoLens from its own folder and runs `repolens check --format github`. The CI job `architecture` runs it on RepoLens itself. While implementing: RepoLens's `repolens.yml` has six layers (cli, pipeline, analyzers, checks, reports, foundation) and `no_cycles: packages`; its baseline accepts the known loop between `repolens`, `repolens.java` and `repolens.python` (13 fingerprints). Action inputs reach the script only through environment variables. Publishing to the Marketplace is the owner's decision. | The self-check shows the baseline working and tests the action on every push. Putting inputs straight into the script would let a crafted input run commands. |
 
 ## Verification log
 
@@ -119,3 +120,6 @@ Note: Phases 1 to 4 are Tested.
 | 2026-12-19 | `pytest -q` (Python 3.11.9, Windows), after D64 | 183 passed. `test_output_has_no_backslashes` was replaced by `test_paths_and_ids_have_no_backslashes` with the owner's approval. |
 | 2026-12-20 | `pytest -q` (Python 3.11.9, Windows), after Phase 4 | 245 passed. |
 | 2026-12-20 | `repolens scan . --exclude "tests/fixtures/*"` with `no_cycles: packages` on this repository | 41 modules, 0 module cycles, 1 package loop: `repolens`, `repolens.java`, `repolens.python` (`scan.py` uses the language packages, and they use `model.py`). |
+| 2026-12-21 | `pytest -q` (Python 3.11.9, Windows), after Phase 5 | 282 passed. |
+| 2026-12-21 | `repolens check . --exclude "tests/fixtures/*"` on this repository, with its own `repolens.yml` | Before the baseline: exit 1, no layer violations, 1 package loop (`repolens`, `repolens.java`, `repolens.python`, 13 edges). After `repolens baseline update`: exit 0, "No new violations, 1 known from the baseline." |
+| 2026-12-21 | The action's `Check` step, run locally in Git Bash with the inputs as environment variables | Exit 0 on this repository; exit 1 with four annotations on `tests/fixtures/rules_project`; an exclude pattern `$(echo INJECTED)` stayed plain text. The action itself has not run on GitHub yet. |

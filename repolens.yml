@@ -1,0 +1,21 @@
+# RepoLens checks its own architecture with this file (CI job "architecture").
+version: 1
+layers:
+  cli:
+    modules: ["repolens.cli"]
+    may_use: [pipeline, checks, reports, foundation]
+  pipeline:
+    modules: ["repolens.scan"]
+    may_use: [analyzers, checks, foundation]
+  analyzers:
+    modules: ["repolens.python.*", "repolens.java.*", "repolens.scanner"]
+    may_use: [foundation]
+  checks:
+    modules: ["repolens.config", "repolens.rules", "repolens.baseline"]
+    may_use: [foundation]
+  reports:
+    modules: ["repolens.output", "repolens.report"]
+    may_use: [checks, foundation]
+  foundation:
+    modules: ["repolens.model", "repolens.graph"]
+no_cycles: packages

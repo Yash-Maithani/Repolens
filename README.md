@@ -4,7 +4,7 @@ RepoLens is a command-line tool that reads the source code of a Python or Java p
 
 ## Status
 
-Early development. Phases 1 to 4 work: scan Python and Java projects to JSON, report dependency cycles, and check your own architecture rules. Not stable yet.
+Early development. Phases 1 to 5 work: scan Python and Java projects to JSON, report dependency cycles, and check your own architecture rules, also in CI. Not stable yet.
 
 ## Usage
 
@@ -123,7 +123,37 @@ no_cycles: packages   # or: modules, off
 }
 ```
 
-Without a rules file, `violations` is `null`. An empty list means the rules were checked and nothing is wrong. `scan` always exits 0 when the scan worked; a command that fails on violations is planned for Phase 5.
+Without a rules file, `violations` is `null`. An empty list means the rules were checked and nothing is wrong. `scan` always exits 0 when the scan worked.
+
+### Checking in CI
+
+`repolens check` exits with 1 when a rule is broken, so it can stop a pull request:
+
+```text
+$ repolens check .
+app/controller/web.py:1: layers: app.controller.web (controller) -> app.repository.orders (repository)
+1 new violation.
+```
+
+An existing project often breaks its rules in many places already. Accept those for now with a baseline, and commit the file:
+
+```bash
+repolens baseline update .
+```
+
+This writes `repolens-baseline.json`. From then on `check` fails only on new violations. The file has no line numbers, so editing code does not break it. When you fix an accepted violation, `check` reminds you to run `baseline update` again, so the list only gets shorter.
+
+On GitHub, use the action. New violations then show on their line in the pull request:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: Yash-Maithani/Repolens@main
+  with:
+    exclude: |
+      tests/fixtures/*
+```
+
+Other inputs: `path`, `config`, `baseline` and `python-version`. There is no version tag before the first release, so pin a commit hash instead of `main` if you need the same version every time. RepoLens checks itself this way: see `repolens.yml`, `repolens-baseline.json` and the `architecture` job in `.github/workflows/test.yml`.
 
 ## What RepoLens will not do
 

@@ -26,7 +26,7 @@ Every requirement has a label:
 
 ## 4. Commands
 
-### Phases 1 to 4
+### Phases 1 to 5
 
 - [C] `repolens scan <path> [-o FILE] [--exclude PATTERN]... [--config FILE]`
   - Scans the project at `<path>` and writes the JSON output (section 8).
@@ -35,11 +35,15 @@ Every requirement has a label:
   - `--exclude PATTERN` can be given many times. A `.py` or `.java` file is skipped if its repo-relative POSIX path matches any pattern, using `fnmatch` rules with case-sensitive matching on every machine. `*` also matches `/`, so `--exclude "tests/fixtures/*"` skips everything below `tests/fixtures`. Excluded files are not modules: they are removed before source roots are detected and are never read. The same inputs (files and patterns, in any order) always give byte-identical output.
   - `--config FILE` names the rules file (section 7c). Without it, `repolens.yml` in the scanned folder is used if it exists. Violations do not change the exit code of `scan`.
 
+- [C] `repolens check <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]... [--format text|github]`
+  - Scans the project, checks its rules and compares the violations with the baseline (section 7d). Exit code 1 if there is a new violation, else 0.
+  - A config is required: without `--config` and without `repolens.yml` in the scanned folder, the command stops with exit code 2.
+  - `--baseline FILE` names the baseline. Without it, `repolens-baseline.json` in the scanned folder is used if it exists.
+- [C] `repolens baseline update <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]...`
+  - Writes all current violations to the baseline (default `repolens-baseline.json` in the scanned folder), replacing it. A config is required. The folder of the baseline file is checked before the scan.
+
 ### Future
 
-- [F] `repolens check`
-- [F] `repolens check --baseline`
-- [F] `repolens baseline update`
 - [F] `repolens init`
 
 ### Exit codes
@@ -47,8 +51,8 @@ Every requirement has a label:
 | Code | Meaning | Label |
 | --- | --- | --- |
 | 0 | Success. This includes a scan where some files had errors (they are listed in `errors`). | [C] |
-| 1 | Rule violations found. Used from Phase 5. | [F] |
-| 2 | Bad path, bad arguments, a config that is missing or wrong, or the `-o` file cannot be written. A clear message goes to stderr. The `-o` folder is checked BEFORE the scan starts, so a bad `-o` fails fast. | [C] |
+| 1 | `check` found a violation that is not in the baseline. | [C] |
+| 2 | Bad path, bad arguments, a config or baseline that is missing or wrong, or an output file that cannot be written. A clear message goes to stderr. Output folders, the config and the baseline are checked BEFORE the scan starts, so these mistakes fail fast. | [C] |
 
 ## 5. Data model
 
@@ -189,6 +193,45 @@ no_cycles: packages
 - [C] The package of a module is its id without the last part. A Python `__init__.py` belongs to its own package. Modules without a package are together in a package named `.`.
 - [C] A Python folder without `__init__.py` can be the target of an import. It is checked like a module, and it is a package.
 
+## 7d. Baseline and check
+
+[C] The baseline lists the violations that are accepted for now. `check` fails only on violations that are not in it.
+
+```json
+{
+  "fingerprints": [
+    {
+      "kind": "import",
+      "rule": "layers",
+      "source": "app.controller.web",
+      "target": "app.repository.orders"
+    }
+  ],
+  "version": 1
+}
+```
+
+### The baseline file
+
+- [C] A fingerprint is rule (`layers` or `no_cycles`), source, target and edge kind (`import` or `same_package`). Never a line number, so editing a file does not make an old violation new. Moving or renaming a module does.
+- [C] A layer violation has one fingerprint. A cycle violation has one per edge, and it is known only if all of them are in the baseline. So a new edge that makes an accepted loop bigger is a new violation.
+- [C] Several import lines with the same source, target and kind give one fingerprint.
+- [C] The file is written like the JSON output: keys and fingerprints sorted, no duplicates, UTF-8, `\n` line endings, `json.dumps(..., sort_keys=True, indent=2, ensure_ascii=False)` plus a final newline.
+- [C] A broken baseline stops the command with exit code 2: wrong JSON, a repeated key or fingerprint, a missing or unknown key, an unknown rule or kind, or an empty value.
+
+### What `check` prints
+
+- [C] One line per new layer violation: `file:line: layers: source (layer) -> target (layer)`. A new loop is one line `no_cycles: loop between <level> <members>`, then one indented `file:line: source -> target` line per edge. A kind other than `import` is added as ` [same_package]`. Sorted like `violations` (section 8).
+- [C] Then a summary: `N new violations`, plus `, M known from the baseline` if a baseline was used.
+- [C] Baseline fingerprints that no current violation has give a note to run `repolens baseline update`, but do not fail the check.
+- [C] `--format github` writes each new violation as a GitHub error annotation (`::error file=...,line=...,title=...::message`), one per edge for a loop, escaped as in GitHub's toolkit. The note becomes a `::notice`. File paths get the scanned folder, relative to the current folder, in front, because GitHub needs paths from the repository root. If the scanned folder is not inside the current folder, the paths are left as they are.
+- [C] Files with syntax errors never change the exit code.
+
+### GitHub Action
+
+- [C] `action.yml` in the repository root is a composite action. It sets up Python, installs RepoLens from the action's own folder and runs `repolens check --format github`. Inputs: `path` (default `.`), `config`, `baseline`, `exclude` (one pattern per line) and `python-version` (default `3.12`). Inputs reach the script only through environment variables.
+- [C] The CI job `architecture` runs the action on RepoLens itself, with `repolens.yml` and `repolens-baseline.json` in the repository root.
+
 ## 8. JSON output v3
 
 - [C] Top-level keys: `schema_version`, `language_roots`, `modules`, `edges`, `observations`, `errors`, `cycles`, `violations`.
@@ -297,7 +340,7 @@ Keys appear in alphabetical order because of `sort_keys=True`.
 | 2 | Dependency graph and cycle detection | [C] |
 | 3 | Java with Tree-sitter, including same-package references | [C] |
 | 4 | YAML layers and architecture rules | [C] |
-| 5 | `check` command, baseline with fingerprints (rule + source + target + edge kind, never line numbers), GitHub Action | [F] |
+| 5 | `check` command, baseline with fingerprints (rule + source + target + edge kind, never line numbers), GitHub Action | [C] |
 | 6 | Self-contained HTML report | [F] |
 | 7 | Real-world testing (including TraceX), documentation, release | [F] |
 
@@ -371,6 +414,14 @@ Keys appear in alphabetical order because of `sort_keys=True`.
 - Config (`tests/test_config.py`): a full config is read; every kind of mistake gives a clear message; a config cannot run code.
 - Rules (`tests/test_rules.py`): allowed and forbidden layer dependencies; modules in no layer or in two layers; loops between modules and between packages; dynamic and unresolved edges never break a rule.
 - CLI (`tests/test_rules_cli.py`): a sample project gives exactly the expected violations; `null` and the empty list are different; a wrong config exits 2; scanning twice gives byte-identical output.
+
+## 10e. Phase 5 acceptance criteria
+
+[C] Phase 5 is done when all of these tests pass with `pytest -q`, and the CI job `architecture` passes:
+
+- Baseline (`tests/test_baseline.py`): fingerprints without line numbers, one per edge of a loop; a bigger loop is new; the file is sorted and stable; every kind of mistake gives a clear message.
+- Commands (`tests/test_check_cli.py`): exact output and exit code without and with a baseline; only new violations fail; fixed ones give a note; no config or a broken baseline exits 2; `baseline update` is byte-identical when run twice.
+- GitHub format (`tests/test_report.py`): exact annotations for the sample project, escaping, and the path prefix.
 
 ## 11. Open questions
 
