@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'sha256-f5nrs1D31VhIN/W72Hm0lTWs8roG71UWDTJqSIc75NE='; script-src 'sha256-vTmQ0FQGVWS1jH0dX6cD9+PfSocRJGmnU5yaoPQlnXM='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'sha256-f5nrs1D31VhIN/W72Hm0lTWs8roG71UWDTJqSIc75NE='; script-src 'sha256-Lw+UT8jXWsuacmUnG5MjoRP34beZPjB2cavg8XUF2qQ='; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="generator" content="RepoLens 0.0.1">
 <title>RepoLens report: rules_project</title>
@@ -332,7 +332,10 @@ svg text { font-family: var(--mono); }
   function sortBy(table, th) {
     const column = th.cellIndex;
     const numeric = th.dataset.sort === "number";
-    const ascending = th.getAttribute("aria-sort") !== "ascending";
+    // A column already sorted turns around. A new column starts with the
+    // order people look for first: biggest numbers first, text from A to Z.
+    const current = th.getAttribute("aria-sort");
+    const ascending = current ? current === "descending" : !numeric;
     for (const other of table.querySelectorAll("thead th")) other.removeAttribute("aria-sort");
     th.setAttribute("aria-sort", ascending ? "ascending" : "descending");
 
