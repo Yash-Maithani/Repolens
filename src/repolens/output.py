@@ -36,7 +36,7 @@ def to_dict(result: ScanResult) -> dict[str, Any]:
         "cycles": [_cycle(c) for c in sorted(result.cycles, key=_cycle_key)],
         "violations": None
         if result.violations is None
-        else [_violation(v) for v in sorted(result.violations, key=_violation_key)],
+        else [_violation(v) for v in sorted(result.violations, key=violation_sort_key)],
     }
 
 
@@ -60,7 +60,7 @@ def _cycle_key(c: Cycle) -> tuple:
     return (c.modules, [edge_sort_key(e) for e in c.edges])
 
 
-def _violation_key(v: LayerViolation | CycleViolation) -> tuple:
+def violation_sort_key(v: LayerViolation | CycleViolation) -> tuple:
     # Layer violations first. The number also keeps the two kinds apart, so
     # Python never has to compare one with the other.
     if isinstance(v, LayerViolation):
