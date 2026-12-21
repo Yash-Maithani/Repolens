@@ -127,7 +127,56 @@ A baseline only works if an old violation is recognised after the code changes. 
 
 A loop has one fingerprint per edge, and it counts as known only if every edge is in the baseline. RepoLens itself shows why. Its packages `repolens`, `repolens.java` and `repolens.python` need each other, and `repolens-baseline.json` accepts this loop with its 13 edges. If someone adds a 14th edge, the loop gets worse, and `check` fails (test `test_a_bigger_loop_is_new`).
 
-## 7. Read the code in this order
+## 7. The map in the HTML report
+
+File: `src/repolens/layout.py`. The report draws one box per package and an arrow for each pair of packages with dependencies between them. Where each box goes is computed in Python, not in the browser, so the same project always gives the same picture, and the tests can check it. The method is the classic layered drawing (Sugiyama), in four steps.
+
+Example: five packages (test `test_layout_of_a_known_small_graph`).
+
+| Arrow | Meaning |
+| --- | --- |
+| `web -> catalog`, `web -> billing` | the web front end uses the catalog and billing |
+| `api -> billing` | the API uses billing |
+| `billing -> db` | billing uses the database package |
+| `catalog -> db`, `db -> catalog` | catalog and db use each other: a loop |
+
+**Step 1: collapse loops.** `catalog` and `db` reach each other, so they are one block, named after its smallest id, `catalog`. This uses the same Tarjan algorithm as section 3. What is left has no loops, so every arrow can point down.
+
+**Step 2: rows by longest path.** A block that depends on nothing outside itself has height 0. Every other node is one higher than the highest block it depends on:
+
+| Node | Depends on | Height | Row |
+| --- | --- | --- | --- |
+| `catalog`, `db` | only each other | 0 | 2 (bottom) |
+| `billing` | `db` (0) | 1 | 1 |
+| `web` | `catalog` (0), `billing` (1) | 2 | 0 (top) |
+| `api` | `billing` (1) | 2 | 0 (top) |
+
+`web -> catalog` skips row 1. It gets a **waypoint** `W` there: a small invisible node, so the arrow becomes `web -> W -> catalog`, and step 3 makes room for it next to the boxes of row 1 instead of drawing it through them.
+
+**Step 3: order inside each row.** Each row starts in sorted order, with the members of a block together: `[api, web]`, `[W, billing]`, `[catalog, db]`. Positions are centered on 0, so two nodes stand at -1/2 and 1/2. Then each node moves to the average position (the barycenter) of its neighbours in the rows already placed. A sweep goes down (each row looks at the row above) and then up (each row looks at the row below):
+
+| Sweep | Row | Barycenters | New order |
+| --- | --- | --- | --- |
+| down | 1 | `billing`: (`web` 1/2 + `api` -1/2) / 2 = 0; `W`: `web` = 1/2 | `[billing, W]` |
+| down | 2 | `db`: `billing` = -1/2; `catalog`: `W` = 1/2. The block stays together | `[db, catalog]` |
+| up | 1 | `billing`: `db` = -1/2; `W`: `catalog` = 1/2 | no change |
+| up | 0 | `api`: `billing` = -1/2; `web`: (`billing` -1/2 + `W` 1/2) / 2 = 0 | no change |
+
+The second round changes nothing, so it stops (after at most four rounds in any case). When two nodes have the same barycenter, the sorted id decides, so the input order never matters. All averages are exact fractions (`fractions.Fraction`), never floats, so no rounding can differ between machines.
+
+**Step 4: coordinates.** Box widths come from the label length. Each row is centered, rows are 112 pixels apart, and every number is a whole pixel. Each arrow gets its own start and end point on the box, so arrowheads do not pile up, and is drawn as a smooth curve through its waypoints. Its number goes at the first spot along the curve that covers no box and no other label.
+
+```text
+row 0:      api        web
+              \       /   \
+row 1:        billing      W
+                 |          \
+row 2:          db  <-->  catalog
+```
+
+With a `repolens.yml`, step 2 is skipped: the rows are your layers, in the order of the file, plus a last row "not in a layer". A package with modules in two layers gets a box in each.
+
+## 8. Read the code in this order
 
 1. `src/repolens/model.py`: the data structures everything else uses.
 2. `src/repolens/scanner.py`: finds the `.py` and `.java` files.
@@ -141,5 +190,7 @@ A loop has one fingerprint per edge, and it counts as known only if every edge i
 10. `src/repolens/config.py` and `src/repolens/rules.py`: section 5 of this guide.
 11. `src/repolens/scan.py`: joins the Python and the Java result and checks the rules.
 12. `src/repolens/baseline.py` and `src/repolens/report.py`: section 6 of this guide, and what `check` prints.
-13. `src/repolens/cli.py`: the commands.
-14. `tests/test_resolver.py`, `tests/test_graph.py` and `tests/test_java_same_package.py`: the examples used in this guide.
+13. `src/repolens/layout.py`: section 7 of this guide.
+14. `src/repolens/html_report.py`, then `src/repolens/templates/`: the HTML report, its CSS and its small script.
+15. `src/repolens/cli.py`: the commands.
+16. `tests/test_resolver.py`, `tests/test_graph.py`, `tests/test_java_same_package.py` and `tests/test_layout.py`: the examples used in this guide.

@@ -24,7 +24,8 @@ jobs:
       - name: Test
         run: python -m pytest -q
 
-  # RepoLens checks its own architecture (repolens.yml) with its own action.
+  # RepoLens checks its own architecture (repolens.yml) with its own action,
+  # and keeps the HTML report of this repository as a download on the run.
   architecture:
     runs-on: ubuntu-latest
     steps:
@@ -33,3 +34,30 @@ jobs:
         with:
           exclude: |
             tests/fixtures/*
+          report: repolens-report.html
+      - uses: actions/upload-artifact@v4
+        # Also when the check failed: then the report is most useful.
+        if: ${{ !cancelled() }}
+        with:
+          name: repolens-report
+          path: repolens-report.html
+
+  # The installed package, not the checkout, can write a report: the HTML
+  # template, CSS and JavaScript are package data (pyproject.toml).
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install into a clean environment
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install .
+      - name: Write a report outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          "$RUNNER_TEMP/venv/bin/repolens" report "$GITHUB_WORKSPACE/tests/fixtures/rules_project" -o report.html
+          test -s report.html
+          grep -q "<svg" report.html

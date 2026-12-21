@@ -16,6 +16,9 @@ inputs:
   python-version:
     description: Python version to run RepoLens with (3.10 or newer).
     default: "3.12"
+  report:
+    description: If set, also write the HTML report to this file, relative to the repository root. Upload it with actions/upload-artifact. The check result does not change.
+    default: ""
 runs:
   using: composite
   steps:
@@ -37,6 +40,25 @@ runs:
         REPOLENS_EXCLUDE: ${{ inputs.exclude }}
       run: |
         args=(check "$REPOLENS_PATH" --format github)
+        if [ -n "$REPOLENS_CONFIG" ]; then args+=(--config "$REPOLENS_CONFIG"); fi
+        if [ -n "$REPOLENS_BASELINE" ]; then args+=(--baseline "$REPOLENS_BASELINE"); fi
+        while IFS= read -r pattern; do
+          if [ -n "$pattern" ]; then args+=(--exclude "$pattern"); fi
+        done <<< "$REPOLENS_EXCLUDE"
+        repolens "${args[@]}"
+    - name: Report
+      # Also after a failed check, when the report is most useful. A separate
+      # step, so the Check step and its result stay exactly the same.
+      if: ${{ !cancelled() && inputs.report != '' }}
+      shell: bash
+      env:
+        REPOLENS_PATH: ${{ inputs.path }}
+        REPOLENS_CONFIG: ${{ inputs.config }}
+        REPOLENS_BASELINE: ${{ inputs.baseline }}
+        REPOLENS_EXCLUDE: ${{ inputs.exclude }}
+        REPOLENS_REPORT: ${{ inputs.report }}
+      run: |
+        args=(report "$REPOLENS_PATH" -o "$REPOLENS_REPORT")
         if [ -n "$REPOLENS_CONFIG" ]; then args+=(--config "$REPOLENS_CONFIG"); fi
         if [ -n "$REPOLENS_BASELINE" ]; then args+=(--baseline "$REPOLENS_BASELINE"); fi
         while IFS= read -r pattern; do

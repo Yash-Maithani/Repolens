@@ -3,6 +3,7 @@
     repolens scan <path> [-o FILE] [--exclude PATTERN]... [--config FILE]
     repolens check <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]... [--format text|github]
     repolens baseline update <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]...
+    repolens report <path> -o FILE [--config FILE] [--baseline FILE] [--exclude PATTERN]...
 
 Exit codes: 0 success, 1 `check` found new violations, 2 a usage problem (bad
 path or arguments, a missing or wrong config or baseline, or a file that
@@ -18,6 +19,7 @@ from pathlib import Path
 from repolens import baseline as baseline_file
 from repolens.baseline import BaselineError, Fingerprint, compare, fingerprints
 from repolens.config import DEFAULT_NAME, Config, ConfigError, load_config
+from repolens.html_report import render_report
 from repolens.model import ScanResult
 from repolens.output import to_json
 from repolens.report import format_github, format_text, github_prefix
@@ -63,6 +65,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_common(update)
     _add_baseline_option(update)
+
+    report = commands.add_parser(
+        "report", help="write a self-contained HTML report: map, cycles, violations and modules"
+    )
+    _add_common(report)
+    _add_baseline_option(report)
+    report.add_argument(
+        "-o", "--output", metavar="FILE", required=True, help="write the HTML report to FILE"
+    )
     return parser
 
 
@@ -108,6 +119,8 @@ def main(argv: list[str] | None = None) -> int:
             return _scan_command(args, repo_root)
         if args.command == "check":
             return _check_command(args, repo_root)
+        if args.command == "report":
+            return _report_command(args, repo_root)
         return _baseline_update_command(args, repo_root)
     except UsageError as exc:
         print(f"repolens: error: {exc}", file=sys.stderr)
@@ -132,13 +145,7 @@ def _scan_command(args: argparse.Namespace, repo_root: Path) -> int:
 def _check_command(args: argparse.Namespace, repo_root: Path) -> int:
     config = _read_config(args, repo_root, required=True)
     # The baseline is also read before the scan, so a broken one fails fast.
-    path = Path(args.baseline) if args.baseline else repo_root / baseline_file.DEFAULT_NAME
-    accepted: frozenset[Fingerprint] | None = None
-    if args.baseline or path.exists():
-        try:
-            accepted = baseline_file.load_baseline(path)
-        except BaselineError as exc:
-            raise UsageError(f"{path}: {exc}") from None
+    accepted = _read_baseline(args, repo_root)
     result = _scan(args, repo_root, config)
     comparison = compare(result.violations or [], accepted or frozenset())
     used = accepted is not None
@@ -160,6 +167,44 @@ def _baseline_update_command(args: argparse.Namespace, repo_root: Path) -> int:
     count = "1 fingerprint" if len(prints) == 1 else f"{len(prints)} fingerprints"
     _print(f"Wrote {count} to {shown}.\n")
     return EXIT_OK
+
+
+def _report_command(args: argparse.Namespace, repo_root: Path) -> int:
+    # Everything that can be wrong is checked before the scan, as for scan and check.
+    _check_writable(Path(args.output), args.output)
+    config = _read_config(args, repo_root, required=False)
+    accepted: frozenset[Fingerprint] | None = None
+    if config is None:
+        if args.baseline:
+            raise UsageError(
+                f"--baseline needs rules to compare with: create {repo_root / DEFAULT_NAME} "
+                "or pass --config FILE"
+            )
+    else:
+        accepted = _read_baseline(args, repo_root)
+    result = _scan(args, repo_root, config)
+    page = render_report(
+        result,
+        folder=repo_root.resolve().name or ".",  # a name only, never the absolute path
+        config=config,
+        config_name=Path(args.config).name if args.config else DEFAULT_NAME,
+        baseline=accepted,
+        baseline_name=Path(args.baseline).name if args.baseline else baseline_file.DEFAULT_NAME,
+    )
+    _write(Path(args.output), args.output, page.encode("utf-8"))
+    _print(f"Wrote {args.output}.\n")
+    return EXIT_OK
+
+
+def _read_baseline(args: argparse.Namespace, repo_root: Path) -> frozenset[Fingerprint] | None:
+    """The accepted fingerprints, or None when no baseline is used."""
+    path = Path(args.baseline) if args.baseline else repo_root / baseline_file.DEFAULT_NAME
+    if not args.baseline and not path.exists():
+        return None
+    try:
+        return baseline_file.load_baseline(path)
+    except BaselineError as exc:
+        raise UsageError(f"{path}: {exc}") from None
 
 
 def _read_config(args: argparse.Namespace, repo_root: Path, required: bool) -> Config | None:
