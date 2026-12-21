@@ -10,9 +10,11 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Yash-Maithani" }]
-# Exact versions on purpose: a different grammar can give a different syntax
-# tree, and RepoLens output must be the same on every machine (PROGRESS.md D52).
+# Tree-sitter has exact versions on purpose: a different grammar can give a
+# different syntax tree, and RepoLens output must be the same on every machine
+# (PROGRESS.md D52). PyYAML has a range, because many tools share it (D66).
 dependencies = [
+    "PyYAML>=6.0.1,<7",
     "tree-sitter==0.26.1",
     "tree-sitter-java==0.23.5",
 ]

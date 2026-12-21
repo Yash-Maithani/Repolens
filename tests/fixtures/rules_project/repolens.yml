@@ -1,0 +1,11 @@
+version: 1
+layers:
+  controller:
+    modules: ["app.controller.*"]
+    may_use: [service]
+  service:
+    modules: ["app.service.*"]
+    may_use: [repository]
+  repository:
+    modules: ["app.repository.*"]
+no_cycles: packages

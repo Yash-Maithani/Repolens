@@ -120,7 +120,7 @@ def test_cycle_project_end_to_end_through_the_cli(tmp_path: Path) -> None:
     assert cli.main(["scan", str(CYCLE_PROJECT), "-o", str(target)]) == 0
     data = json.loads(target.read_text(encoding="utf-8"))
 
-    assert data["schema_version"] == 2
+    assert data["schema_version"] == 3
     # app.d imports app.a but nothing imports app.d back, and its dynamic
     # self-import does not count, so app.d is not in the cycle.
     assert data["cycles"] == [

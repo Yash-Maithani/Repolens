@@ -4,11 +4,11 @@ Status words: Planned, In progress, Implemented, Tested, Released.
 
 ## Current milestone
 
-Phase 3: Java with Tree-sitter, including same-package references.
+Phase 5: `check` command, baseline and GitHub Action.
 
 Status: Tested
 
-Note: Phases 1 and 2 are also Tested.
+Note: Phases 1 to 4 are also Tested. The CI job `architecture` has not run yet.
 
 ## Phase status
 
@@ -17,8 +17,8 @@ Note: Phases 1 and 2 are also Tested.
 | 1 | Scanner, Python AST imports and resolution, deterministic JSON | Tested |
 | 2 | Dependency graph and cycle detection | Tested |
 | 3 | Java with Tree-sitter, including same-package references | Tested |
-| 4 | YAML layers and architecture rules | Planned |
-| 5 | `check` command, baseline with fingerprints, GitHub Action | Planned |
+| 4 | YAML layers and architecture rules | Tested |
+| 5 | `check` command, baseline with fingerprints, GitHub Action | Tested |
 | 6 | Self-contained HTML report | Planned |
 | 7 | Real-world testing, documentation, release | Planned |
 
@@ -90,6 +90,17 @@ Note: Phases 1 and 2 are also Tested.
 | D62 | Owner decision: `scan.py` joins the Python and the Java result. Each language has its own graph and cycles, which replaces the idea in D46 of one shared graph. `language_roots` lists a language only if the scan found modules of it. The schema version stays 2. | Python and Java cannot import each other, and equal ids in both languages could otherwise look like a cycle. No JSON key was added, and the output for Python projects does not change. |
 | D63 | Owner decision: not in Phase 3: `Class.forName("...")` as a dynamic edge, classes written with their full name without an import, and Java 25 `import module`. | Keeps the phase small. They are listed as known limitations in SPEC.md section 12. |
 | D64 | Owner decision: the "no backslashes" rule covers paths and module ids only, not the text of evidence and observations. Narrows D32. The test now checks every path and id, for Python and Java projects, and a new test checks that a backslash in source text is kept. | The rule exists to keep Windows path separators out of the output. Evidence is a copy of the source line, so it is the same on every machine, and changing it would show code that is not in the file. |
+| D65 | Owner confirmed the five Java rules that were added while implementing Phase 3 (`[A]` in SPEC.md, now `[C]`): UTF-8 and unreadable files (D58), where a package name ends (D55), a file's own class names count for the whole file (D59), dotted record patterns are a `SyntaxError`, and dependencies the source never names are not found. | They were not part of the approved plan, so they needed their own approval. |
+| D66 | Owner decision: the config is YAML, read with a new required dependency `PyYAML>=6.0.1,<7`, and only with its safe loader. | Python has no YAML reader. PyYAML is MIT, has no other dependencies, and has prebuilt wheels for Python 3.10 to 3.13. A range instead of an exact version: many tools share PyYAML, and a config of plain texts and lists reads the same in every 6.x version. Rejected: TOML (built in only from Python 3.11) and JSON (no comments). |
+| D67 | Owner decision: `repolens.yml` gives each layer its module patterns and the layers it may use (`may_use`). Every mistake is an error (exit 2): unknown key, repeated key, wrong type, unknown layer. While implementing: a missing `may_use` means the layer may use no other layer, and a bare `off` is accepted for `no_cycles` although YAML reads it as `false`. Rejected: an ordered list of layers. | An allow list catches every dependency nobody thought of. An ordered list cannot forbid skipping a layer. A misspelled key that is ignored looks like a rule that passes. |
+| D68 | Owner decision: layer patterns match module ids with the `--exclude` wildcards, and `app.service.*` also matches `app.service`. Same-layer dependencies are allowed, and modules in no layer are not checked. A module in two layers is an error (exit 2). A pattern that matches nothing is a warning on stderr. Only resolved edges count. | The package's own `__init__.py` would otherwise be missed. Picking one of two layers silently could hide a violation. |
+| D69 | Owner decision: `no_cycles` is `modules`, `packages` or `off` (the default). `packages` draws the graph with one node per package and reports only loops between packages. While implementing: modules without a package are together in a package shown as `.`, and an `__init__.py` belongs to its own package. | Java classes in one package often use each other, so module cycles alone are noisy. Two packages can also need each other without any loop between modules. |
+| D70 | Owner decision: violations appear in the `scan` JSON as `violations`, with schema version 3. It is `null` without a config. The exit code stays 0; the `check` command and exit code 1 come in Phase 5. The rules file is `--config FILE`, or else `repolens.yml` in the scanned folder. The version checks in three existing tests and the two expected JSON files were updated for schema 3 (as in D48). | "Not checked" must never look like "no problems". |
+| D71 | Owner confirmed the three rules that were added while implementing Phase 4 (`[A]` in SPEC.md section 7c, now `[C]`): a layer without `may_use` may use no other layer (D67); the package of a module, with `.` for modules without one (D69); a Python folder without `__init__.py` is checked like a module and is a package. | They were not part of the approved plan, so they needed their own approval. |
+| D72 | Owner decision: the baseline is `repolens-baseline.json`, readable JSON with one entry per fingerprint (rule, source, target, edge kind), sorted, never a line number. A cycle gives one fingerprint per edge and is known only if all of them are in the baseline. While implementing: several import lines with the same fingerprint are one entry, and a broken baseline (wrong JSON, repeated key or entry, unknown rule or kind) is an error. Rejected: one hash per violation, and cycles fingerprinted by their members. | A reviewer can see in a pull request exactly what is accepted. Without line numbers, editing a file does not make old violations look new. A new edge that makes an accepted loop bigger is still caught. |
+| D73 | Owner decision: `repolens check` prints one line per new violation and a summary, and exits 1 if there is a new violation, else 0. `repolens baseline update` writes all current violations to the baseline. Both need a config (exit 2 without one), and both use `repolens-baseline.json` in the scanned folder unless `--baseline FILE` is given. Fixed violations still in the baseline only give a note. Syntax errors never change the exit code. While implementing: a loop is printed as one line plus one indented line per edge, and a broken baseline fails before the scan. | Checking nothing must never pass. Failing on fixed violations would punish people for fixing things. |
+| D74 | Owner decision: `repolens check --format github` writes each new violation as a GitHub error annotation on its file and line, escaped like GitHub's own toolkit. While implementing: a loop gives one annotation per edge; file paths get the scanned folder relative to the current folder in front (GitHub needs paths from the repository root), or nothing if the folder is outside it; the stale-baseline note becomes a notice. | Violations then show on the exact line of the pull request diff. |
+| D75 | Owner decision: `action.yml` is a composite action that installs RepoLens from its own folder and runs `repolens check --format github`. The CI job `architecture` runs it on RepoLens itself. While implementing: RepoLens's `repolens.yml` has six layers (cli, pipeline, analyzers, checks, reports, foundation) and `no_cycles: packages`; its baseline accepts the known loop between `repolens`, `repolens.java` and `repolens.python` (13 fingerprints). Action inputs reach the script only through environment variables. Publishing to the Marketplace is the owner's decision. | The self-check shows the baseline working and tests the action on every push. Putting inputs straight into the script would let a crafted input run commands. |
 
 ## Verification log
 
@@ -107,3 +118,8 @@ Note: Phases 1 and 2 are also Tested.
 | 2026-12-19 | Java edges compared with `jdeps`, which reads the compiled classes (5 JDK modules, 709 files; scratch script, not committed) | `jdeps` lists 4754 dependencies inside the modules and RepoLens finds 4419 of them. Of the 335 others, 290 have a class name that the source never writes, 36 are written after a dot (mostly full names, see SPEC.md section 12), and 9 are a different class with the same short name. 81 extra edges: those looked at are real uses that the compiler drops (constants, annotations, unused imports). |
 | 2026-12-19 | `repolens scan . --exclude "tests/fixtures/*"` on this repository | Exit 0. 36 modules, 0 cycles, 0 errors, 0 unresolved. |
 | 2026-12-19 | `pytest -q` (Python 3.11.9, Windows), after D64 | 183 passed. `test_output_has_no_backslashes` was replaced by `test_paths_and_ids_have_no_backslashes` with the owner's approval. |
+| 2026-12-20 | `pytest -q` (Python 3.11.9, Windows), after Phase 4 | 245 passed. |
+| 2026-12-20 | `repolens scan . --exclude "tests/fixtures/*"` with `no_cycles: packages` on this repository | 41 modules, 0 module cycles, 1 package loop: `repolens`, `repolens.java`, `repolens.python` (`scan.py` uses the language packages, and they use `model.py`). |
+| 2026-12-21 | `pytest -q` (Python 3.11.9, Windows), after Phase 5 | 282 passed. |
+| 2026-12-21 | `repolens check . --exclude "tests/fixtures/*"` on this repository, with its own `repolens.yml` | Before the baseline: exit 1, no layer violations, 1 package loop (`repolens`, `repolens.java`, `repolens.python`, 13 edges). After `repolens baseline update`: exit 0, "No new violations, 1 known from the baseline." |
+| 2026-12-21 | The action's `Check` step, run locally in Git Bash with the inputs as environment variables | Exit 0 on this repository; exit 1 with four annotations on `tests/fixtures/rules_project`; an exclude pattern `$(echo INJECTED)` stayed plain text. The action itself has not run on GitHub yet. |

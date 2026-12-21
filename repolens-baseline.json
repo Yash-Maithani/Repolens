@@ -1,0 +1,83 @@
+{
+  "fingerprints": [
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.java.analyzer",
+      "target": "repolens.graph"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.java.analyzer",
+      "target": "repolens.model"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.java.analyzer",
+      "target": "repolens.scanner"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.java.extractor",
+      "target": "repolens.model"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.java.modules",
+      "target": "repolens.model"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.java.resolver",
+      "target": "repolens.model"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.python.analyzer",
+      "target": "repolens.graph"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.python.analyzer",
+      "target": "repolens.model"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.python.analyzer",
+      "target": "repolens.scanner"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.python.extractor",
+      "target": "repolens.model"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.python.resolver",
+      "target": "repolens.model"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.scan",
+      "target": "repolens.java.analyzer"
+    },
+    {
+      "kind": "import",
+      "rule": "no_cycles",
+      "source": "repolens.scan",
+      "target": "repolens.python.analyzer"
+    }
+  ],
+  "version": 1
+}

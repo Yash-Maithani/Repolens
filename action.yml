@@ -1,0 +1,45 @@
+name: RepoLens check
+description: Fail when a change breaks the architecture rules in repolens.yml. Violations in the baseline are allowed.
+inputs:
+  path:
+    description: Folder to check, relative to the repository root.
+    default: "."
+  config:
+    description: Rules file. Default is repolens.yml in the checked folder.
+    default: ""
+  baseline:
+    description: Baseline file. Default is repolens-baseline.json in the checked folder, if it exists.
+    default: ""
+  exclude:
+    description: Patterns of files to skip, one per line (as --exclude).
+    default: ""
+  python-version:
+    description: Python version to run RepoLens with (3.10 or newer).
+    default: "3.12"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install RepoLens
+      shell: bash
+      # The action's own folder, so the same version of RepoLens as the action.
+      run: python -m pip install --quiet "$GITHUB_ACTION_PATH"
+    - name: Check
+      shell: bash
+      # Inputs go through environment variables, never straight into the
+      # script, so a pattern like $(rm -rf /) stays plain text.
+      env:
+        REPOLENS_PATH: ${{ inputs.path }}
+        REPOLENS_CONFIG: ${{ inputs.config }}
+        REPOLENS_BASELINE: ${{ inputs.baseline }}
+        REPOLENS_EXCLUDE: ${{ inputs.exclude }}
+      run: |
+        args=(check "$REPOLENS_PATH" --format github)
+        if [ -n "$REPOLENS_CONFIG" ]; then args+=(--config "$REPOLENS_CONFIG"); fi
+        if [ -n "$REPOLENS_BASELINE" ]; then args+=(--baseline "$REPOLENS_BASELINE"); fi
+        while IFS= read -r pattern; do
+          if [ -n "$pattern" ]; then args+=(--exclude "$pattern"); fi
+        done <<< "$REPOLENS_EXCLUDE"
+        repolens "${args[@]}"

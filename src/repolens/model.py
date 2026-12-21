@@ -106,6 +106,30 @@ class Cycle:
 
 
 @dataclass(frozen=True)
+class LayerViolation:
+    """A dependency from one layer to a layer it may not use (SPEC.md section 7c)."""
+
+    edge: Edge
+    source_layer: str
+    target_layer: str
+
+
+@dataclass(frozen=True)
+class CycleViolation:
+    """A loop that the no_cycles rule forbids (SPEC.md section 7c).
+
+    level: "modules" or "packages", as written in the config.
+    members: the sorted module ids or package names in the loop.
+    edges: the dependencies between two different members (for modules, also
+    a module that imports itself).
+    """
+
+    level: str
+    members: tuple[str, ...]
+    edges: tuple[Edge, ...]
+
+
+@dataclass(frozen=True)
 class ScanResult:
     """Everything one scan produces. output.py turns this into JSON."""
 
@@ -115,4 +139,7 @@ class ScanResult:
     observations: list[Observation] = field(default_factory=list)
     errors: list[FileError] = field(default_factory=list)
     cycles: list[Cycle] = field(default_factory=list)
-    schema_version: int = 2
+    # None means no config was used, so nothing was checked. An empty list means
+    # the rules were checked and nothing is wrong.
+    violations: list[LayerViolation | CycleViolation] | None = None
+    schema_version: int = 3

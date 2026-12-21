@@ -103,7 +103,31 @@ The order matters. If `shop` had its own `User`, it would win over `import model
 
 **Why a parser and not a text search?** The word `Order` also appears in comments, in strings and in names like `Map.Order`. Tree-sitter turns the file into a tree in which every word has a role, and RepoLens only takes the roles that mean "this is a class" (the `_NAMES` query in `extractor.py`, test `test_names_that_are_not_the_class_give_no_edge`).
 
-## 5. Read the code in this order
+## 5. Checking your rules
+
+Files: `src/repolens/config.py` reads `repolens.yml`, `src/repolens/rules.py` checks it.
+
+**Layers.** Each module is put in a layer by its id. Then RepoLens looks at every edge between two layers and asks: is the target layer in the `may_use` list of the source layer? Example from `tests/fixtures/rules_project`:
+
+| Edge | Layers | Allowed? |
+| --- | --- | --- |
+| `app.controller.web` -> `app.service.checkout` | controller -> service | yes, it is in `may_use` |
+| `app.controller.web` -> `app.repository.orders` | controller -> repository | no: it skips the service layer |
+| `app.repository.orders` -> `app.service.prices` | repository -> service | no: repository may use nothing |
+
+The list says what is allowed, not what is forbidden. So a dependency nobody thought of is reported too.
+
+**Loops between packages.** In the same project, `service.checkout` uses `repository.orders`, and `repository.orders` uses `service.prices`. No module gets back to itself, so there is no cycle of modules. But the two packages need each other. `check_cycles` finds this by replacing every module with its package and running the same algorithm as in section 3 (test `test_no_cycles_packages`).
+
+## 6. The baseline
+
+File: `src/repolens/baseline.py`.
+
+A baseline only works if an old violation is recognised after the code changes. So it stores what the violation IS, not where it is: rule, source, target and edge kind (a fingerprint). Add two lines at the top of `web.py`, and the violation moves from line 1 to line 3, but its fingerprint stays the same (test `test_only_new_violations_fail`).
+
+A loop has one fingerprint per edge, and it counts as known only if every edge is in the baseline. RepoLens itself shows why. Its packages `repolens`, `repolens.java` and `repolens.python` need each other, and `repolens-baseline.json` accepts this loop with its 13 edges. If someone adds a 14th edge, the loop gets worse, and `check` fails (test `test_a_bigger_loop_is_new`).
+
+## 7. Read the code in this order
 
 1. `src/repolens/model.py`: the data structures everything else uses.
 2. `src/repolens/scanner.py`: finds the `.py` and `.java` files.
@@ -114,6 +138,8 @@ The order matters. If `shop` had its own `User`, it would win over `import model
 7. `src/repolens/graph.py`: section 3 of this guide.
 8. `src/repolens/output.py`: turns the result into sorted JSON.
 9. `src/repolens/java/`: `parser.py`, `extractor.py`, `modules.py`, `resolver.py`, then `analyzer.py`. Section 4 of this guide.
-10. `src/repolens/scan.py`: joins the Python and the Java result.
-11. `src/repolens/cli.py`: the `repolens scan` command.
-12. `tests/test_resolver.py`, `tests/test_graph.py` and `tests/test_java_same_package.py`: the examples used in this guide.
+10. `src/repolens/config.py` and `src/repolens/rules.py`: section 5 of this guide.
+11. `src/repolens/scan.py`: joins the Python and the Java result and checks the rules.
+12. `src/repolens/baseline.py` and `src/repolens/report.py`: section 6 of this guide, and what `check` prints.
+13. `src/repolens/cli.py`: the commands.
+14. `tests/test_resolver.py`, `tests/test_graph.py` and `tests/test_java_same_package.py`: the examples used in this guide.
