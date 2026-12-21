@@ -4,7 +4,7 @@ RepoLens is a command-line tool that reads the source code of a Python or Java p
 
 ## Status
 
-Early development. Phases 1 to 5 work: scan Python and Java projects to JSON, report dependency cycles, and check your own architecture rules, also in CI. Not stable yet.
+Early development. Phases 1 to 6 work: scan Python and Java projects to JSON, report dependency cycles, check your own architecture rules, also in CI, and write an HTML report. Not stable yet.
 
 ## Usage
 
@@ -153,7 +153,44 @@ On GitHub, use the action. New violations then show on their line in the pull re
       tests/fixtures/*
 ```
 
-Other inputs: `path`, `config`, `baseline` and `python-version`. There is no version tag before the first release, so pin a commit hash instead of `main` if you need the same version every time. RepoLens checks itself this way: see `repolens.yml`, `repolens-baseline.json` and the `architecture` job in `.github/workflows/test.yml`.
+Other inputs: `path`, `config`, `baseline`, `python-version` and `report`. There is no version tag before the first release, so pin a commit hash instead of `main` if you need the same version every time. RepoLens checks itself this way: see `repolens.yml`, `repolens-baseline.json` and the `architecture` job in `.github/workflows/test.yml`.
+
+To keep the HTML report of each run, set `report` to a file name and upload that file. `if: ${{ !cancelled() }}` uploads it also when the check failed, which is when you want to read it. The report does not change the check result.
+
+```yaml
+- uses: actions/checkout@v4
+- uses: Yash-Maithani/Repolens@main
+  with:
+    report: repolens-report.html
+- uses: actions/upload-artifact@v4
+  if: ${{ !cancelled() }}
+  with:
+    name: repolens-report
+    path: repolens-report.html
+```
+
+The report is then a download on the run's summary page.
+
+### HTML report
+
+`repolens report` writes everything RepoLens found into one HTML file that you can open from disk, send to a colleague or keep as a CI artifact:
+
+```bash
+repolens report . -o report.html --exclude "tests/fixtures/*"
+```
+
+It takes the same `--config`, `--baseline` and `--exclude` options as `check`, and exits with 0 when the file is written (2 for bad input). [`docs/example-report.html`](docs/example-report.html) is the report of the sample project in `tests/fixtures/rules_project`; download it and open it in a browser.
+
+The report shows, in this order:
+
+- a summary with the real counts: modules per language, dependencies, cycles, violations and problems;
+- the violations, with rules only: new ones first, then the ones in the baseline;
+- the cycles between modules and the loops between packages, with the import lines that form them;
+- a map with one box per package and arrows labelled with the number of dependencies. With rules, the rows are your layers. Loop arrows are red and say "(cycle)"; arrows with a violation are orange and dashed. Click a box, or press Enter on it, to list its modules and dependencies. Above 300 packages the map is left out, because it would be unreadable; the tables stay;
+- a table of all modules, sortable by each column;
+- what RepoLens could not understand: unresolved imports, files with errors, and observations such as an import whose name is computed at run time.
+
+The file needs no internet connection and loads nothing from the web. It contains your module names, file paths and import lines, so share it only with people who may see that code. Without JavaScript the tables and the map still show; sorting, search and the side panel need it.
 
 ## What RepoLens will not do
 
