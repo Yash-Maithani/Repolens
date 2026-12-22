@@ -19,6 +19,7 @@ raises for a bad file, so one broken file never stops a scan.
 from __future__ import annotations
 
 import ast
+import re
 import tokenize
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -27,6 +28,10 @@ from repolens.model import EdgeKind, Evidence, FileError, Observation
 
 REASON_NON_LITERAL = "non-literal dynamic import"
 REASON_RELATIVE = "relative dynamic import"
+
+# What ends a line for Python's parser. str.splitlines() would also split at
+# other characters, such as a form feed, and give wrong line numbers.
+_LINE_END = re.compile(r"\r\n|\r|\n")
 
 
 @dataclass(frozen=True)
@@ -84,19 +89,22 @@ def extract_source(source: str, rel_path: str) -> ExtractResult:
         return ExtractResult(error=FileError(rel_path, exc.lineno, type(exc).__name__))
 
     result = ExtractResult()
+    # Split into lines once per file. ast.get_source_segment does it again on
+    # every call, which took minutes on projects with long files (D96).
+    lines = _LINE_END.split(source)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            evidence = _evidence(source, node, rel_path)
+            evidence = _evidence(lines, node, rel_path)
             for alias in node.names:
                 result.imports.append(RawImport(alias.name, (), 0, EdgeKind.IMPORT, evidence))
         elif isinstance(node, ast.ImportFrom):
-            evidence = _evidence(source, node, rel_path)
+            evidence = _evidence(lines, node, rel_path)
             names = tuple(alias.name for alias in node.names)
             result.imports.append(
                 RawImport(node.module, names, node.level or 0, EdgeKind.IMPORT, evidence)
             )
         elif isinstance(node, ast.Call):
-            _extract_dynamic(source, node, rel_path, result)
+            _extract_dynamic(lines, node, rel_path, result)
 
     # ast.walk visits nodes breadth first, not in line order. Sorting by line
     # makes the list easier to read; the sort is stable, so equal lines keep
@@ -105,17 +113,25 @@ def extract_source(source: str, rel_path: str) -> ExtractResult:
     return result
 
 
-def _evidence(source: str, node: ast.AST, rel_path: str) -> Evidence:
-    """First line of the statement, and its full text with whitespace collapsed (D12)."""
-    segment = ast.get_source_segment(source, node) or ""
-    return Evidence(rel_path, node.lineno, " ".join(segment.split()))
+def _evidence(lines: list[str], node: ast.stmt | ast.expr, rel_path: str) -> Evidence:
+    """First line of the statement, and its full text with whitespace collapsed (D12).
+
+    The text is the same as from ast.get_source_segment. The syntax tree
+    counts columns in UTF-8 bytes, so the lines are cut as bytes. The end is
+    cut first: on a one-line statement, cutting the start would move it.
+    """
+    segment = [line.encode("utf-8") for line in lines[node.lineno - 1 : node.end_lineno]]
+    segment[-1] = segment[-1][: node.end_col_offset]
+    segment[0] = segment[0][node.col_offset :]
+    text = b"\n".join(segment).decode("utf-8")
+    return Evidence(rel_path, node.lineno, " ".join(text.split()))
 
 
-def _extract_dynamic(source: str, call: ast.Call, rel_path: str, result: ExtractResult) -> None:
+def _extract_dynamic(lines: list[str], call: ast.Call, rel_path: str, result: ExtractResult) -> None:
     function = _dynamic_function(call)
     if function is None:
         return
-    evidence = _evidence(source, call, rel_path)
+    evidence = _evidence(lines, call, rel_path)
 
     name_arg = _argument(call, 0, "name")
     if not (isinstance(name_arg, ast.Constant) and isinstance(name_arg.value, str) and name_arg.value):
