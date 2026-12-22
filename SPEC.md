@@ -169,7 +169,7 @@ Every requirement has a label:
 - [C] This covers types, `new`, generics, `extends`, `implements`, `throws`, annotations, casts, method references, static calls and constants. Comments and strings are not code.
 - [C] The target is the longest part of the name that is a class. `com.shop.Order.Line` and `com.shop.Order.MAX` both give `com.shop.Order`. As for imports, one part alone is never enough.
 - [C] If the first part of the name is a variable, parameter or field that the file declares, the name is not a class. The variable counts for the whole file, not only where Java has it in scope.
-- [A] That rule is only for expressions, such as `shop.Order.MAX`. In a type or an annotation, such as `shop.Order o;`, Java never looks for variables (JLS 6.5), so there a variable with the name of the package hides nothing.
+- [C] That rule is only for expressions, such as `shop.Order.MAX`. In a type or an annotation, such as `shop.Order o;`, Java never looks for variables (JLS 6.5), so there a variable with the name of the package hides nothing.
 - [C] There is no `qualified` edge if the file already has an `import` or `same_package` edge to that target, and none from a file to itself. The evidence is the first source line that has the name, with whitespace collapsed.
 
 ## 7c. Architecture rules
@@ -242,8 +242,8 @@ no_cycles: packages
 - [C] `--format github` writes each new violation as a GitHub error annotation (`::error file=...,line=...,title=...::message`), one per edge for a loop, escaped as in GitHub's toolkit. The note becomes a `::notice`. File paths get the scanned folder, relative to the current folder, in front, because GitHub needs paths from the repository root. If the scanned folder is not inside the current folder, the paths are left as they are.
 - [C] Files that could not be read never change the exit code, because projects can contain broken files on purpose. But a broken rule in such a file cannot be found, so `check` and `baseline update` say so on stderr: one warning per entry in `errors` (section 8), `repolens: warning: file:line: SyntaxError, so its dependencies are unknown`, then the number of files, `2 files could not be read and were not checked.`
 - [C] With `--format github` each of these warnings is a `::warning` annotation instead, and the number of files is a normal line of the output.
-- [C] The summary never suggests that everything was checked. [A] With files that could not be read it says `No new violations in the files that could be read.`
-- [A] In that case the note about baseline fingerprints that were not found does not advise to remove them: they may belong to such a file. It asks to fix the files first.
+- [C] The summary never suggests that everything was checked. With files that could not be read it says `No new violations in the files that could be read.`
+- [C] In that case the note about baseline fingerprints that were not found does not advise to remove them: they may belong to such a file. It asks to fix the files first.
 
 ### GitHub Action
 
@@ -268,8 +268,8 @@ no_cycles: packages
 
 ### Content, in this order
 
-1. [C] Summary: the folder name, modules per language, counted dependencies, cycles, violations (new, and known from the baseline). Real numbers only. Also packages, loops between packages, unresolved imports, files with errors and observations. Without a config the rules line says the rules were not checked, never "0 violations".
-2. [C] Violations, only with a config: status ("new" or "in baseline"), rule, source -> target, file:line, evidence. New ones first. Then known ones, each group in the order of `violations` (section 8). A loop is one group of rows under a heading row. Baseline entries that no violation has give the note of `check`.
+1. [C] Summary: the folder name, modules per language, counted dependencies, cycles, violations (new, and known from the baseline). Real numbers only. Also packages, loops between packages, unresolved imports, files with errors and observations. Without a config the rules line says the rules were not checked, never "0 violations". If files could not be read, the row for files with errors says so and links to Problems, and the rules line says that the number is for the files that could be read.
+2. [C] Violations, only with a config: status ("new" or "in baseline"), rule, source -> target, file:line, evidence. New ones first. Then known ones, each group in the order of `violations` (section 8). A loop is one group of rows under a heading row. Baseline entries that no violation has give the note of `check`. If files could not be read (the same files that `check` warns about, section 7d), an empty list gives the summary of `check` and the number of these files instead of "No violations.". A list with violations has a line above it that it may be incomplete, with the number. Both link to Problems. Without such files nothing of this is shown.
 3. [C] Cycles: each cycle between modules, with the edges that form it and their evidence. Then each loop between packages, as `no_cycles: packages` finds it, also without a config, because the map marks these.
 4. [C] Dependency map (below).
 5. [C] Modules: id, language, path, imports in, imports out. Sortable by the column headers, with the mouse and the keyboard. Imports in and out count counted dependencies (kind `import` or `same_package`, classification `local`), as the map does. The first press on a number column (imports in, imports out) sorts from largest to smallest, on a text column from A to Z; the next press reverses. `aria-sort` names the current order.
@@ -521,7 +521,7 @@ Keys appear in alphabetical order because of `sort_keys=True`.
 - Layout (`tests/test_layout.py`): no swap of two neighbours would remove a crossing; loops stay together.
 - Release (`tests/test_workflows.py`, `tests/test_docs.py`): the release workflow runs only for a published release and uses no token; the rules files in the documents are valid, and the README installs the package under its real name.
 - [C] Full names (`tests/test_java_full_names.py`): every form in section 7b, variables, no second edge, nested classes, and a layer violation, a loop and a baseline entry that exist only through a full name.
-- [C] Files that could not be read (`tests/test_check_cli.py`, `tests/test_report.py`): the warnings of `check` and `baseline update` in both formats, and the summary.
+- [C] Files that could not be read (`tests/test_check_cli.py`, `tests/test_report.py`): the warnings of `check` and `baseline update` in both formats, and the summary. In the HTML report (`tests/test_html_report.py`): with no violations, with violations, with a baseline, without a config, and no change when every file was read.
 
 ## 11. Open questions
 

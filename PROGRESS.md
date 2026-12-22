@@ -8,7 +8,7 @@ Phase 7: real-world testing and release preparation.
 
 Status: Tested
 
-Note: Phases 1 to 6 are also Tested. Nothing is released yet. The owner approved D94 to D107. The rules of D111 to D113 are `[A]` in SPEC.md until the owner approves them.
+Note: Phases 1 to 6 are also Tested. Nothing is released yet. The owner approved D94 to D114.
 
 ## Phase status
 
@@ -153,6 +153,7 @@ Note: Phases 1 to 6 are also Tested. Nothing is released yet. The owner approved
 | D111 | A variable hides a full name only in an expression (`shop.Order.MAX`), not in a type or an annotation (`shop.Order o;`). The owner's rule said "no edge" without this difference. | In a type, Java never looks for variables (JLS 6.5). With the short rule, a field named like the package would hide a real dependency, and the check could pass again when it should fail. |
 | D112 | All entries in `errors` give the warning, so also `ShadowedModule` and `DuplicateModule`. The summary on stdout says "in the files that could be read". | Their dependencies are unknown too. Somebody who sees only stdout must not think that everything was checked. |
 | D113 | With unread files, the note about baseline entries that were not found asks to fix those files first, not to run `baseline update`. | A known violation in a file that is broken for now is not fixed. Removing it from the baseline would make it a new violation later. |
+| D114 | Owner decision: the HTML report says the same as `check` about files that could not be read, and links to its Problems section. It uses the functions of `repolens.report` for these sentences and for the note about the baseline. Without such files the page does not change. | The report said "No violations." although a broken file could hide one. With one place for the wording, the two outputs cannot drift apart. |
 
 ## Verification log
 
@@ -201,3 +202,4 @@ Note: Phases 1 to 6 are also Tested. Nothing is released yet. The owner approved
 | 2026-12-22 | `python -m build`, `twine check --strict`, then the `repolens-check` wheel in a new venv outside the repository | Both files pass. `--version`, `init`, `scan`, `check` (exit 1 on the sample project) and `report` work. |
 | 2026-12-22 | `pytest -q` (Python 3.11.9, Windows), after D108 to D113 | 398 passed. Changed tests: the schema version, and the summary of a check with a broken file. |
 | 2026-12-22 | GitHub Actions run 50983265493 on `phase-7` (commit 84cb4ba) | All 12 jobs passed. The action ran on Python 3.14. |
+| 2026-12-22 | `pytest -q` (Python 3.11.9, Windows), after D114; reports of four projects without unread files (two fixtures, Flask, Petclinic) compared with the ones from before | 403 passed; 4 of the 5 new tests failed before the change, the fifth checks that nothing changes. All four reports are byte-identical. Django (6 unread files) shows the new text. |
