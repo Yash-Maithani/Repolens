@@ -1,4 +1,8 @@
-"""What `repolens check` prints (SPEC.md section 7d)."""
+"""What `repolens check` prints (SPEC.md section 7d).
+
+The HTML report uses summary_line, unread_count and stale_note too, so both
+say the same about files that could not be read.
+"""
 
 from __future__ import annotations
 
@@ -31,9 +35,9 @@ def format_text(
             lines.append(f"no_cycles: loop between {violation.level} {', '.join(violation.members)}")
             lines.extend(f"  {_where(e)}: {e.source} -> {e.target}{_kind(e)}" for e in violation.edges)
 
-    lines.append(_summary(comparison, baseline_used, unread))
+    lines.append(summary_line(comparison, baseline_used, unread))
     if comparison.stale:
-        lines.append(f"Note: {_stale_note(comparison, unread)}")
+        lines.append(f"Note: {stale_note(comparison, unread)}")
     return "\n".join(lines) + "\n"
 
 
@@ -48,7 +52,7 @@ def unread_warnings(unread: Sequence[FileError]) -> list[str]:
     for error in sorted(unread, key=error_sort_key):
         where = error.file if error.line is None else f"{error.file}:{error.line}"
         lines.append(f"{where}: {_unread_message(error)}")
-    return [*lines, _unread_count(unread)]
+    return [*lines, unread_count(unread)]
 
 
 def format_github(
@@ -84,10 +88,10 @@ def format_github(
             _annotation("warning", title, _unread_message(error), prefix + error.file, error.line)
         )
     if unread:
-        lines.append(_unread_count(unread))
-    lines.append(_summary(comparison, baseline_used, unread))
+        lines.append(unread_count(unread))
+    lines.append(summary_line(comparison, baseline_used, unread))
     if comparison.stale:
-        lines.append(f"::notice title={_property('RepoLens: baseline')}::{_data(_stale_note(comparison, unread))}")
+        lines.append(f"::notice title={_property('RepoLens: baseline')}::{_data(stale_note(comparison, unread))}")
     return "\n".join(lines) + "\n"
 
 
@@ -115,7 +119,7 @@ def _unread_message(error: FileError) -> str:
     return f"{error.type}, so its dependencies are unknown"
 
 
-def _unread_count(unread: Sequence[FileError]) -> str:
+def unread_count(unread: Sequence[FileError]) -> str:
     files = len({error.file for error in unread})
     if files == 1:
         return "1 file could not be read and was not checked."
@@ -131,7 +135,7 @@ def _property(text: str) -> str:
     return _data(text).replace(":", "%3A").replace(",", "%2C")
 
 
-def _summary(comparison: Comparison, baseline_used: bool, unread: Sequence[FileError]) -> str:
+def summary_line(comparison: Comparison, baseline_used: bool, unread: Sequence[FileError]) -> str:
     summary = _count(len(comparison.new), "new violation")
     if unread:
         # Never suggest that everything was checked, also not to somebody who
@@ -142,7 +146,7 @@ def _summary(comparison: Comparison, baseline_used: bool, unread: Sequence[FileE
     return summary[0].upper() + summary[1:] + "."
 
 
-def _stale_note(comparison: Comparison, unread: Sequence[FileError]) -> str:
+def stale_note(comparison: Comparison, unread: Sequence[FileError]) -> str:
     stale = len(comparison.stale)
     entries, them = ("entry is", "it") if stale == 1 else ("entries are", "them")
     if unread:

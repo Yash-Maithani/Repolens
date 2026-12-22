@@ -189,7 +189,7 @@ It takes the same `--config`, `--baseline` and `--exclude` options as `check`, a
 The report shows, in this order:
 
 - a summary with the real counts: modules per language, dependencies, cycles, violations and problems;
-- the violations, with rules only: new ones first, then the ones in the baseline;
+- the violations, with rules only: new ones first, then the ones in the baseline. If files could not be read, it says that the list may be incomplete;
 - the cycles between modules and the loops between packages, with the import lines that form them;
 - a map with one box per package and arrows labelled with the number of dependencies. With rules, the rows are your layers. Loop arrows are red and say "(cycle)"; arrows with a violation are orange and dashed. Click a box, or press Enter on it, to list its modules and dependencies. Above 300 packages the map is left out, because it would be unreadable; the tables stay;
 - a table of all modules, sortable by each column;
