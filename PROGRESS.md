@@ -8,7 +8,7 @@ Phase 7: real-world testing and release preparation.
 
 Status: Tested
 
-Note: Phases 1 to 6 are also Tested. Nothing is released yet. The Phase 7 rules in SPEC.md are `[A]` until the owner approves D94 to D106.
+Note: Phases 1 to 6 are also Tested. Nothing is released yet. The Phase 7 rules in SPEC.md are `[A]` until the owner approves D94 to D107.
 
 ## Phase status
 
@@ -148,6 +148,7 @@ Note: Phases 1 to 6 are also Tested. Nothing is released yet. The Phase 7 rules 
 | D104 | The README is the launch page. Its detailed usage text moved to `docs/usage.md`. All links and the image use full GitHub addresses. | PyPI shows the same README and cannot follow relative links. |
 | D105 | The README image is Petclinic without tests and `package-info.java`; docs/real-world-results.md says so. | With the tests, the map is wider than the page and its right side is cut off. |
 | D106 | `SECURITY.md` uses GitHub's private vulnerability reporting and names no email address. The owner must switch it on. | An address in a public file is collected by spammers, and it is private. |
+| D107 | The workflows, the action and the examples use the current major versions: `checkout@v7`, `setup-python@v7`, `upload-artifact@v7`. | The old ones run on Node.js 20. GitHub shows a deprecation warning for them, also to every user of the action. |
 
 ## Verification log
 
@@ -189,3 +190,5 @@ Note: Phases 1 to 6 are also Tested. Nothing is released yet. The Phase 7 rules 
 | 2026-12-22 | The new tests for D94 to D97 before each fix | All failed as expected (the speed test took 38.5 s; after the fix the whole test suite takes about 5 s). |
 | 2026-12-22 | `python -m build`, `twine check --strict`, then the wheel in a new venv outside the repository | Both files pass. `--version`, `scan`, `check` (exit 1 on the sample project), `report` and `init` work. |
 | 2026-12-22 | `pytest -q` (Python 3.11.9, Windows), after Phase 7 | 323 passed. |
+| 2026-12-22 | GitHub Actions run 50977973490 on `phase-7` (commit bb93484) | All 12 jobs passed: `pytest` on Ubuntu and Windows with Python 3.10 to 3.14, `architecture` and `package`. |
+| 2026-12-22 | `pip install git+https://github.com/Yash-Maithani/Repolens@phase-7` in a new venv | Works, `repolens 0.1.0`. |
