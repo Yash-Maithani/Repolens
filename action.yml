@@ -1,5 +1,8 @@
 name: RepoLens check
 description: Fail when a change breaks the architecture rules in repolens.yml. Violations in the baseline are allowed.
+branding:
+  icon: layers
+  color: blue
 inputs:
   path:
     description: Folder to check, relative to the repository root.
