@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import random
 
-from repolens.layout import blocks, compute_layout, longest_path_rows, place_labels, route_edges
+from repolens.layout import (
+    blocks,
+    compute_layout,
+    longest_path_rows,
+    order_rows,
+    place_labels,
+    route_edges,
+)
 
 # The 5-package example of docs/how-it-works.md: db and catalog use each other.
 EXAMPLE_NODES = ["api", "billing", "catalog", "db", "web"]
@@ -84,3 +91,45 @@ def test_labels_avoid_boxes_and_each_other() -> None:
     for number, rect in enumerate(rects):
         assert not any(overlap(rect, box) for box in boxes)
         assert not any(overlap(rect, other) for other in rects[number + 1:])
+
+
+def crossings(rows: list[list[str]], edges: list[tuple[str, str]]) -> int:
+    """Count crossing pairs one by one, independent of the code in layout.py."""
+    place = {node: (r, i) for r, row in enumerate(rows) for i, node in enumerate(row)}
+    lines = [sorted((place[s], place[t])) for s, t in edges]
+    return sum(
+        a[0][0] == b[0][0] and (a[0][1] - b[0][1]) * (a[1][1] - b[1][1]) < 0
+        for n, a in enumerate(lines)
+        for b in lines[:n]
+    )
+
+
+def random_rows(seed: int) -> tuple[list[list[str]], list[tuple[str, str]]]:
+    rng = random.Random(seed)
+    rows = [[f"{r}{letter}" for letter in "abcdef"] for r in range(4)]
+    edges = {(rng.choice(rows[r]), rng.choice(rows[r + 1])) for r in range(3) for _ in range(9)}
+    return rows, sorted(edges)
+
+
+def test_no_swap_of_neighbours_removes_a_crossing() -> None:
+    # The averages alone leave such swaps in most of these graphs.
+    for seed in range(30):
+        rows, edges = random_rows(seed)
+        ordered = order_rows(rows, edges, {node: node for row in rows for node in row})
+        total = crossings(ordered, edges)
+        for row in ordered:
+            for i in range(len(row) - 1):
+                row[i], row[i + 1] = row[i + 1], row[i]
+                assert crossings(ordered, edges) >= total
+                row[i], row[i + 1] = row[i + 1], row[i]
+
+
+def test_swapping_keeps_loops_together_and_ignores_input_order() -> None:
+    for seed in range(30):
+        rows, edges = random_rows(seed)
+        # In every row, a and f are members of one loop.
+        block_of = {n: n[0] + "a" if n[1] == "f" else n for row in rows for n in row}
+        ordered = order_rows(rows, edges, block_of)
+        for number, row in enumerate(ordered):
+            assert abs(row.index(f"{number}a") - row.index(f"{number}f")) == 1
+        assert order_rows([row[::-1] for row in rows], edges[::-1], block_of) == ordered
