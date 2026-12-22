@@ -147,5 +147,92 @@ def test_baseline_without_subcommand_exits_2(capsys: pytest.CaptureFixture[str])
 def test_syntax_errors_do_not_fail_the_check(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    # Projects can contain broken files on purpose, for example as test data.
     write_files(tmp_path, {"a.py": "def (:\n", "repolens.yml": "version: 1\n"})
-    assert run(capsys, "check", str(tmp_path)) == (0, "No new violations.\n")
+    code, out = run(capsys, "check", str(tmp_path))
+    assert code == 0
+    assert out == "No new violations in the files that could be read.\n"
+
+
+BROKEN = {
+    "repolens.yml": (
+        "version: 1\n"
+        "layers:\n"
+        '  web: {modules: ["web.*"]}\n'
+        '  data: {modules: ["data.*"]}\n'
+    ),
+    # Breaks the rule, but nobody can know: the file does not parse.
+    "web/page.py": "import data.store\ndef (:\n",
+    "web/__init__.py": "",
+    "data/__init__.py": "",
+    "data/store.py": "",
+}
+
+
+@pytest.mark.parametrize("command", [["check"], ["baseline", "update"]])
+def test_a_file_that_was_not_read_gives_a_warning(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], command: list[str]
+) -> None:
+    write_files(tmp_path, BROKEN)
+    assert cli.main([*command, str(tmp_path)]) == 0
+    captured = capsys.readouterr()
+    assert captured.err == (
+        "repolens: warning: web/page.py:2: SyntaxError, so its dependencies are unknown\n"
+        "repolens: warning: 1 file could not be read and was not checked.\n"
+    )
+    assert "warning" not in captured.out
+
+
+def test_every_kind_of_unread_file_is_listed_in_order(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_files(
+        tmp_path,
+        BROKEN
+        | {
+            "one/shop/Order.java": "package shop;\nclass Order {}\n",
+            "two/shop/Order.java": "package shop;\nclass Order {}\n",
+            "shop/Bad.java": "package shop;\nclass Bad {\n  int = ;\n}\n",
+        },
+    )
+    (tmp_path / "data" / "Latin.java").write_bytes(b"class Latin {} // \xe9\n")
+    assert cli.main(["check", str(tmp_path)]) == 0
+    lines = capsys.readouterr().err.splitlines()
+    assert [line.split(": ")[2:] for line in lines[:-1]] == [
+        ["data/Latin.java", "UnicodeDecodeError, so its dependencies are unknown"],
+        ["shop/Bad.java:3", "SyntaxError, so its dependencies are unknown"],
+        ["two/shop/Order.java", "DuplicateModule, so its dependencies are unknown"],
+        ["web/page.py:2", "SyntaxError, so its dependencies are unknown"],
+    ]
+    assert lines[-1] == "repolens: warning: 4 files could not be read and were not checked."
+
+
+def test_violations_still_fail_next_to_an_unread_file(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (project / "broken.py").write_text("def (:\n")
+    code, out = run(capsys, "check", str(project))
+    assert code == 1
+    assert out == ALL_THREE.replace(
+        "3 new violations.", "3 new violations in the files that could be read."
+    )
+
+
+def test_an_unread_file_does_not_look_like_a_fixed_violation(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(capsys, "baseline", "update", str(project))
+    with (project / "app" / "controller" / "web.py").open("a") as handle:
+        handle.write("def (:\n")
+    code, out = run(capsys, "check", str(project))
+    assert code == 0
+    assert out == (
+        "No new violations in the files that could be read, 2 known from the baseline.\n"
+        "Note: 1 baseline entry is no longer found. It may belong to a file that could not be "
+        "read, so fix those files before you run `repolens baseline update`.\n"
+    )
+
+
+def test_no_warning_when_every_file_was_read(capsys: pytest.CaptureFixture[str]) -> None:
+    cli.main(["check", str(PROJECT)])
+    assert capsys.readouterr().err == ""

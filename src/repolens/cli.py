@@ -8,7 +8,8 @@
 
 Exit codes: 0 success, 1 `check` found new violations, 2 a usage problem (bad
 path or arguments, a missing or wrong config or baseline, or a file that
-cannot be written). Files with syntax errors never change the exit code.
+cannot be written). Files that cannot be read never change the exit code, but
+`check` and `baseline update` warn about each of them.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from repolens.config import DEFAULT_NAME, Config, ConfigError, load_config
 from repolens.html_report import render_report
 from repolens.model import ScanResult
 from repolens.output import to_json
-from repolens.report import format_github, format_text, github_prefix
+from repolens.report import format_github, format_text, github_prefix, unread_warnings
 from repolens.rules import unmatched_patterns
 from repolens.scan import scan as scan_project
 from repolens.starter import starter_config
@@ -183,9 +184,11 @@ def _check_command(args: argparse.Namespace, repo_root: Path) -> int:
     comparison = compare(result.violations or [], accepted or frozenset())
     used = accepted is not None
     if args.format == "github":
-        _print(format_github(comparison, used, github_prefix(repo_root, Path.cwd())))
+        prefix = github_prefix(repo_root, Path.cwd())
+        _print(format_github(comparison, used, prefix, result.errors))
     else:
-        _print(format_text(comparison, used))
+        _warn_unread(result)
+        _print(format_text(comparison, used, result.errors))
     return EXIT_VIOLATIONS if comparison.new else EXIT_OK
 
 
@@ -195,6 +198,7 @@ def _baseline_update_command(args: argparse.Namespace, repo_root: Path) -> int:
     path = Path(shown)
     _check_writable(path, shown)
     result = _scan(args, repo_root, config)
+    _warn_unread(result)
     prints = {p for v in result.violations or [] for p in fingerprints(v)}
     _write(path, shown, baseline_file.to_json(prints).encode("utf-8"))
     count = "1 fingerprint" if len(prints) == 1 else f"{len(prints)} fingerprints"
@@ -267,6 +271,11 @@ def _scan(args: argparse.Namespace, repo_root: Path, config: Config | None) -> S
                 file=sys.stderr,
             )
     return result
+
+
+def _warn_unread(result: ScanResult) -> None:
+    for line in unread_warnings(result.errors):
+        print(f"repolens: warning: {line}", file=sys.stderr)
 
 
 def _check_writable(path: Path, shown: str) -> None:

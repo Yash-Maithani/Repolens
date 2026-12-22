@@ -17,8 +17,8 @@ inputs:
     description: Patterns of files to skip, one per line (as --exclude).
     default: ""
   python-version:
-    description: Python version to run RepoLens with (3.10 or newer).
-    default: "3.12"
+    description: Python version to run RepoLens with (3.10 or newer). Python files with syntax newer than this version cannot be checked.
+    default: "3.14"
   report:
     description: If set, also write the HTML report to this file, relative to the repository root. Upload it with actions/upload-artifact. The check result does not change.
     default: ""

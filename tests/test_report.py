@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import FIXTURES
+from helpers import FIXTURES, write_files
 from repolens import cli
 from repolens.baseline import Comparison
 from repolens.model import Edge, EdgeKind, Evidence, ImportClass, LayerViolation
@@ -32,6 +32,31 @@ def test_check_with_github_format(
         "app.service.checkout -> app.repository.orders\n"
         "3 new violations.\n"
     )
+
+
+def test_files_that_were_not_read_are_warnings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    write_files(
+        tmp_path,
+        {
+            "backend/repolens.yml": "version: 1\nno_cycles: modules\n",
+            "backend/A,b.py": "x = 1\ndef (:\n",
+        },
+    )
+    (tmp_path / "backend" / "Latin.java").write_bytes(b"class Latin {} // \xe9\n")
+    monkeypatch.chdir(tmp_path)
+    assert cli.main(["check", "backend", "--format", "github"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == (
+        "::warning file=backend/A%2Cb.py,line=2,title=RepoLens%3A not checked::"
+        "SyntaxError, so its dependencies are unknown\n"
+        "::warning file=backend/Latin.java,title=RepoLens%3A not checked::"
+        "UnicodeDecodeError, so its dependencies are unknown\n"
+        "2 files could not be read and were not checked.\n"
+        "No new violations in the files that could be read.\n"
+    )
+    assert captured.err == ""  # not a second time
 
 
 def test_special_characters_are_escaped() -> None:
