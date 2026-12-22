@@ -200,3 +200,4 @@ Note: Phases 1 to 6 are also Tested. Nothing is released yet. The owner approved
 | 2026-12-22 | All 7 corpus projects scanned again, compared with the scans of Phase 7 | 44 new edges, all `qualified`: 42 in TraceX and 2 in Commons Lang. No edge removed or changed. All 44 read against the source: correct. TraceX: 13 violations (10 layers, 3 loops), before 11. Random samples: still 140 of 140 correct. |
 | 2026-12-22 | `python -m build`, `twine check --strict`, then the `repolens-check` wheel in a new venv outside the repository | Both files pass. `--version`, `init`, `scan`, `check` (exit 1 on the sample project) and `report` work. |
 | 2026-12-22 | `pytest -q` (Python 3.11.9, Windows), after D108 to D113 | 398 passed. Changed tests: the schema version, and the summary of a check with a broken file. |
+| 2026-12-22 | GitHub Actions run 50983265493 on `phase-7` (commit 84cb4ba) | All 12 jobs passed. The action ran on Python 3.14. |
