@@ -1,15 +1,33 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "repolens"
-version = "0.0.1"
+# On PyPI, `repolens` is too similar to an existing project (PROGRESS.md D101).
+# The command and the import package are `repolens`.
+name = "repolens-check"
+dynamic = ["version"]
 description = "Local-first static architecture analysis for Python and Java projects."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Yash-Maithani" }]
+keywords = ["architecture", "dependencies", "import cycles", "static analysis", "java", "python"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Java",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: Quality Assurance",
+]
 # Tree-sitter has exact versions on purpose: a different grammar can give a
 # different syntax tree, and RepoLens output must be the same on every machine
 # (PROGRESS.md D52). PyYAML has a range, because many tools share it (D66).
@@ -19,8 +37,17 @@ dependencies = [
     "tree-sitter-java==0.23.5",
 ]
 
+[project.urls]
+Repository = "https://github.com/Yash-Maithani/Repolens"
+Issues = "https://github.com/Yash-Maithani/Repolens/issues"
+Changelog = "https://github.com/Yash-Maithani/Repolens/blob/main/CHANGELOG.md"
+
 [project.scripts]
 repolens = "repolens.cli:main"
+
+# Read from the source text, so building does not import RepoLens.
+[tool.setuptools.dynamic]
+version = { attr = "repolens.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -2,12 +2,12 @@
 
 RepoLens never reads sys.stdlib_module_names at run time, because that list
 changes between Python versions (SPEC.md section 6, decision D8). This file is
-the UNION of the lists for Python 3.10, 3.11, 3.12 and 3.13, so modules that
-were removed in later versions (for example distutils, imp, asyncore and the
+the UNION of the lists for Python 3.10 to 3.15, so modules that were
+removed in later versions (for example distutils, imp, asyncore and the
 PEP 594 modules such as cgi and telnetlib) still count as stdlib.
 
 Source: the file Python/stdlib_module_names.h in the CPython repository, on
-the branches 3.10, 3.11, 3.12 and 3.13. That file is the list CPython itself
+the branches 3.10 to 3.15. That file is the list CPython itself
 uses to build sys.stdlib_module_names. The 3.11 list was also compared with
 the running Python 3.11 interpreter and matched exactly.
 
@@ -23,6 +23,7 @@ STDLIB_NAMES: frozenset[str] = frozenset(
         "_android_support",
         "_apple_support",
         "_ast",
+        "_ast_unparse",
         "_asyncio",
         "_bisect",
         "_blake2",
@@ -56,6 +57,7 @@ STDLIB_NAMES: frozenset[str] = frozenset(
         "_gdbm",
         "_hashlib",
         "_heapq",
+        "_hmac",
         "_imp",
         "_interpchannels",
         "_interpqueues",
@@ -67,6 +69,7 @@ STDLIB_NAMES: frozenset[str] = frozenset(
         "_lsprof",
         "_lzma",
         "_markupbase",
+        "_math_integer",
         "_md5",
         "_msi",
         "_multibytecodec",
@@ -80,6 +83,7 @@ STDLIB_NAMES: frozenset[str] = frozenset(
         "_posixshmem",
         "_posixsubprocess",
         "_py_abc",
+        "_py_warnings",
         "_pydatetime",
         "_pydecimal",
         "_pyio",
@@ -87,6 +91,7 @@ STDLIB_NAMES: frozenset[str] = frozenset(
         "_pyrepl",
         "_queue",
         "_random",
+        "_remote_debugging",
         "_scproxy",
         "_sha1",
         "_sha2",
@@ -112,6 +117,7 @@ STDLIB_NAMES: frozenset[str] = frozenset(
         "_tkinter",
         "_tokenize",
         "_tracemalloc",
+        "_types",
         "_typing",
         "_uuid",
         "_warnings",
@@ -120,8 +126,10 @@ STDLIB_NAMES: frozenset[str] = frozenset(
         "_winapi",
         "_wmi",
         "_zoneinfo",
+        "_zstd",
         "abc",
         "aifc",
+        "annotationlib",
         "antigravity",
         "argparse",
         "array",
@@ -151,6 +159,7 @@ STDLIB_NAMES: frozenset[str] = frozenset(
         "collections",
         "colorsys",
         "compileall",
+        "compression",
         "concurrent",
         "configparser",
         "contextlib",
@@ -247,6 +256,7 @@ STDLIB_NAMES: frozenset[str] = frozenset(
         "posixpath",
         "pprint",
         "profile",
+        "profiling",
         "pstats",
         "pty",
         "pwd",

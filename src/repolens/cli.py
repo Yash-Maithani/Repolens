@@ -1,5 +1,6 @@
 """Command-line interface (SPEC.md section 4).
 
+    repolens init <path> [--exclude PATTERN]...
     repolens scan <path> [-o FILE] [--exclude PATTERN]... [--config FILE]
     repolens check <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]... [--format text|github]
     repolens baseline update <path> [--config FILE] [--baseline FILE] [--exclude PATTERN]...
@@ -7,7 +8,8 @@
 
 Exit codes: 0 success, 1 `check` found new violations, 2 a usage problem (bad
 path or arguments, a missing or wrong config or baseline, or a file that
-cannot be written). Files with syntax errors never change the exit code.
+cannot be written). Files that cannot be read never change the exit code, but
+`check` and `baseline update` warn about each of them.
 """
 
 from __future__ import annotations
@@ -16,15 +18,17 @@ import argparse
 import sys
 from pathlib import Path
 
+from repolens import __version__
 from repolens import baseline as baseline_file
 from repolens.baseline import BaselineError, Fingerprint, compare, fingerprints
 from repolens.config import DEFAULT_NAME, Config, ConfigError, load_config
 from repolens.html_report import render_report
 from repolens.model import ScanResult
 from repolens.output import to_json
-from repolens.report import format_github, format_text, github_prefix
+from repolens.report import format_github, format_text, github_prefix, unread_warnings
 from repolens.rules import unmatched_patterns
 from repolens.scan import scan as scan_project
+from repolens.starter import starter_config
 
 EXIT_OK = 0
 EXIT_VIOLATIONS = 1
@@ -40,7 +44,13 @@ def build_parser() -> argparse.ArgumentParser:
         prog="repolens",
         description="Local-first static architecture analysis for Python and Java projects.",
     )
+    parser.add_argument("--version", action="version", version=f"repolens {__version__}")
     commands = parser.add_subparsers(dest="command")
+
+    init = commands.add_parser(
+        "init", help=f"write a starter {DEFAULT_NAME} that lists the packages of the project"
+    )
+    _add_project(init)
 
     scan = commands.add_parser("scan", help="scan a project and write its import graph as JSON")
     _add_common(scan)
@@ -77,7 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _add_common(parser: argparse.ArgumentParser) -> None:
+def _add_project(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("path", help="folder of the project to scan")
     parser.add_argument(
         "--exclude",
@@ -90,6 +100,10 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
             "Example: --exclude 'tests/fixtures/*'"
         ),
     )
+
+
+def _add_common(parser: argparse.ArgumentParser) -> None:
+    _add_project(parser)
     parser.add_argument(
         "--config",
         metavar="FILE",
@@ -115,6 +129,8 @@ def main(argv: list[str] | None = None) -> int:
         repo_root = Path(args.path)
         if not repo_root.is_dir():
             raise UsageError(f"not a folder: {args.path}")
+        if args.command == "init":
+            return _init_command(args, repo_root)
         if args.command == "scan":
             return _scan_command(args, repo_root)
         if args.command == "check":
@@ -125,6 +141,24 @@ def main(argv: list[str] | None = None) -> int:
     except UsageError as exc:
         print(f"repolens: error: {exc}", file=sys.stderr)
         return EXIT_USAGE
+
+
+def _init_command(args: argparse.Namespace, repo_root: Path) -> int:
+    path = repo_root / DEFAULT_NAME
+    if path.exists():  # checked before the scan, to fail fast
+        raise UsageError(f"{path} already exists and was not changed")
+    modules = scan_project(repo_root, exclude=args.exclude).modules
+    if not modules:
+        raise UsageError(f"no Python or Java files found in {args.path}")
+    try:
+        # "x" fails if the file exists, so it can never overwrite one, not
+        # even one that appeared during the scan.
+        with path.open("xb") as handle:
+            handle.write(starter_config(modules).encode("utf-8"))
+    except OSError as exc:
+        raise UsageError(f"cannot write {path}: {exc.strerror or type(exc).__name__}") from None
+    _print(f"Wrote {path}. Edit it, then run: repolens check {args.path}\n")
+    return EXIT_OK
 
 
 def _scan_command(args: argparse.Namespace, repo_root: Path) -> int:
@@ -150,9 +184,11 @@ def _check_command(args: argparse.Namespace, repo_root: Path) -> int:
     comparison = compare(result.violations or [], accepted or frozenset())
     used = accepted is not None
     if args.format == "github":
-        _print(format_github(comparison, used, github_prefix(repo_root, Path.cwd())))
+        prefix = github_prefix(repo_root, Path.cwd())
+        _print(format_github(comparison, used, prefix, result.errors))
     else:
-        _print(format_text(comparison, used))
+        _warn_unread(result)
+        _print(format_text(comparison, used, result.errors))
     return EXIT_VIOLATIONS if comparison.new else EXIT_OK
 
 
@@ -162,6 +198,7 @@ def _baseline_update_command(args: argparse.Namespace, repo_root: Path) -> int:
     path = Path(shown)
     _check_writable(path, shown)
     result = _scan(args, repo_root, config)
+    _warn_unread(result)
     prints = {p for v in result.violations or [] for p in fingerprints(v)}
     _write(path, shown, baseline_file.to_json(prints).encode("utf-8"))
     count = "1 fingerprint" if len(prints) == 1 else f"{len(prints)} fingerprints"
@@ -234,6 +271,11 @@ def _scan(args: argparse.Namespace, repo_root: Path, config: Config | None) -> S
                 file=sys.stderr,
             )
     return result
+
+
+def _warn_unread(result: ScanResult) -> None:
+    for line in unread_warnings(result.errors):
+        print(f"repolens: warning: {line}", file=sys.stderr)
 
 
 def _check_writable(path: Path, shown: str) -> None:

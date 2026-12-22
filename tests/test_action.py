@@ -52,6 +52,8 @@ def _run_step(step: dict, env: dict[str, str], cwd: Path, tmp_path: Path) -> int
 def test_the_action_report_input_writes_the_file(tmp_path: Path) -> None:
     action = yaml.safe_load((Path(__file__).parent.parent / "action.yml").read_text(encoding="utf-8"))
     assert action["inputs"]["report"]["default"] == ""
+    # A file with syntax newer than this Python cannot be read, so use the newest.
+    assert action["inputs"]["python-version"]["default"] == "3.14"
     steps = {step["name"]: step for step in action["runs"]["steps"] if "name" in step}
     report_step = steps["Report"]
     # It runs after the check, also when the check failed, and only with the input.

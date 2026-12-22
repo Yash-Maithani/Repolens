@@ -1,133 +1,74 @@
 # RepoLens
 
-RepoLens is a command-line tool that reads the source code of a Python or Java project on your own machine and shows how its modules depend on each other. The goal is to help you keep your intended layers (for example controller -> service -> repository) and avoid import cycles, without writing custom architecture tests and without uploading your code anywhere.
+[![test](https://github.com/Yash-Maithani/Repolens/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/Yash-Maithani/Repolens/actions/workflows/test.yml)
 
-## Status
+RepoLens is a command-line tool for Python and Java developers that shows how the modules of a project depend on each other, and fails the build when a change breaks the layers you defined or adds an import cycle.
 
-Early development. Phases 1 to 6 work: scan Python and Java projects to JSON, report dependency cycles, check your own architecture rules, also in CI, and write an HTML report. Not stable yet.
+It reads source code only. It does not run or compile your project, needs no JDK, and sends nothing over the network.
 
-## Usage
+![RepoLens report of Spring Petclinic: a summary, no violations, and a map with the rows app, web, data and domain](https://raw.githubusercontent.com/Yash-Maithani/Repolens/main/docs/images/petclinic-report.png)
 
-RepoLens is not on PyPI yet. Install it from a clone of this repository (Python 3.10 or newer):
+The report of [Spring Petclinic](https://github.com/spring-projects/spring-petclinic), without its tests. The rows are the layers from its rules file.
 
-```bash
-pip install -e .
-```
+## Quick start
 
-This also installs `tree-sitter` and `tree-sitter-java` to read Java code, and `PyYAML` to read your rules. You do not need a JDK.
-
-Scan the project in the current folder and write the result to `graph.json`:
+You need Python 3.10 or newer. The package is `repolens-check`, and the command it installs is `repolens`:
 
 ```bash
-repolens scan . -o graph.json
+pip install repolens-check
 ```
 
-Use `--exclude` (repeatable) to skip files, for example sample projects inside your tests. Patterns are matched against the path with `/` separators, and `*` also matches `/`:
+Then, in the folder of your project:
 
 ```bash
-repolens scan . -o graph.json --exclude "tests/fixtures/*"
+repolens init .                    # write a starter repolens.yml with your packages
+repolens scan . -o graph.json      # every import with its file and line, as JSON
+repolens check .                   # exit code 1 if a rule is broken
+repolens report . -o report.html   # one HTML file that works offline
 ```
 
-The JSON lists the modules, every import with the file and line it came from (`edges`), and the import cycles. This is a real excerpt from scanning a small project where `app.a` imports `app.b`, `app.b` imports `app.c`, and `app.c` imports `app.a`:
+The starter file only forbids loops between packages. Remove the `#` in front of the layers you want to check, and say which layer may use which.
 
-```text
-{
-  "cycles": [
-    {
-      "edges": [
-        {
-          "classification": "local",
-          "evidence": {
-            "file": "app/a.py",
-            "line": 1,
-            "text": "from app import b"
-          },
-          "kind": "import",
-          "source": "app.a",
-          "target": "app.b"
-        },
-        ... (app.b -> app.c and app.c -> app.a)
-      ],
-      "modules": [
-        "app.a",
-        "app.b",
-        "app.c"
-      ]
-    }
-  ],
-  "edges": [ ... ],
-  ...
-  "schema_version": 3,
-  "violations": null
-}
-```
+## Rules
 
-Each import is classified as `local`, `stdlib`, `external` or `unresolved`. Only local dependencies can form a cycle.
-
-### Java
-
-Java files are scanned by the same command. Every `.java` file is a module, named after its package and file name, for example `com.shop.order.Order`.
-
-Java classes can use other classes of their own package without an import. RepoLens finds these uses in the code and reports them as edges of kind `same_package`:
-
-```text
-{
-  "classification": "local",
-  "evidence": {
-    "file": "src/main/java/com/shop/order/Order.java",
-    "line": 6,
-    "text": "private List<OrderLine> lines;"
-  },
-  "kind": "same_package",
-  "source": "com.shop.order.Order",
-  "target": "com.shop.order.OrderLine"
-}
-```
-
-Classes in one package often use each other, so expect more cycles in Java projects than in Python projects.
-
-### Architecture rules
-
-Put a file `repolens.yml` in the folder you scan (or use `--config FILE`). It names your layers and says which other layers each one may use:
+A Spring application with controllers, services and repositories:
 
 ```yaml
 version: 1
 layers:
   controller:
-    modules: ["app.controller.*"]
-    may_use: [service]
+    modules: ["com.example.shop.controller.*"]
+    may_use: [service, model]
   service:
-    modules: ["app.service.*"]
-    may_use: [repository]
+    modules: ["com.example.shop.service.*"]
+    may_use: [repository, model]
   repository:
-    modules: ["app.repository.*"]
-no_cycles: packages   # or: modules, off
+    modules: ["com.example.shop.repository.*"]
+    may_use: [model]
+  model:
+    modules: ["com.example.shop.model.*"]
+no_cycles: packages
 ```
 
-`repolens scan` then lists every dependency that breaks a rule under `violations`. Here the controller skips the service layer:
+If your packages are features (`owner`, `vet`) and not layers, match class names instead: `modules: ["com.example.shop.*Controller"]`.
 
-```text
-{
-  "classification": "local",
-  "evidence": {
-    "file": "app/controller/web.py",
-    "line": 1,
-    "text": "from app.repository import orders"
-  },
-  "kind": "import",
-  "rule": "layers",
-  "source": "app.controller.web",
-  "source_layer": "controller",
-  "target": "app.repository.orders",
-  "target_layer": "repository"
-}
+A Python package:
+
+```yaml
+version: 1
+layers:
+  cli:
+    modules: ["mypackage.cli"]
+    may_use: [core, storage]
+  core:
+    modules: ["mypackage.core.*"]
+    may_use: [storage]
+  storage:
+    modules: ["mypackage.storage.*"]
+no_cycles: modules
 ```
 
-Without a rules file, `violations` is `null`. An empty list means the rules were checked and nothing is wrong. `scan` always exits 0 when the scan worked.
-
-### Checking in CI
-
-`repolens check` exits with 1 when a rule is broken, so it can stop a pull request:
+A broken rule names the line:
 
 ```text
 $ repolens check .
@@ -135,77 +76,68 @@ app/controller/web.py:1: layers: app.controller.web (controller) -> app.reposito
 1 new violation.
 ```
 
-An existing project often breaks its rules in many places already. Accept those for now with a baseline, and commit the file:
+An existing project often breaks its own rules already. `repolens baseline update .` accepts what is there today, and from then on only new violations fail.
 
-```bash
-repolens baseline update .
-```
+[docs/usage.md](https://github.com/Yash-Maithani/Repolens/blob/main/docs/usage.md) describes every command, the JSON, the baseline and the report.
 
-This writes `repolens-baseline.json`. From then on `check` fails only on new violations. The file has no line numbers, so editing code does not break it. When you fix an accepted violation, `check` reminds you to run `baseline update` again, so the list only gets shorter.
+## GitHub Action
 
-On GitHub, use the action. New violations then show on their line in the pull request:
+New violations show on their line in the pull request. The HTML report is kept as a download on the run, also when the check fails.
 
 ```yaml
-- uses: actions/checkout@v4
-- uses: Yash-Maithani/Repolens@main
-  with:
-    exclude: |
-      tests/fixtures/*
+name: architecture
+on: [push, pull_request]
+jobs:
+  repolens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Yash-Maithani/Repolens@v0.1.0
+        with:
+          report: repolens-report.html
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: repolens-report
+          path: repolens-report.html
 ```
 
-Other inputs: `path`, `config`, `baseline`, `python-version` and `report`. There is no version tag before the first release, so pin a commit hash instead of `main` if you need the same version every time. RepoLens checks itself this way: see `repolens.yml`, `repolens-baseline.json` and the `architecture` job in `.github/workflows/test.yml`.
+## Other tools
 
-To keep the HTML report of each run, set `report` to a file name and upload that file. `if: ${{ !cancelled() }}` uploads it also when the check failed, which is when you want to read it. The report does not change the check result.
+These are older and more complete for their language. RepoLens is for you if you want one small tool and one rules file for Python and Java, without writing tests.
 
-```yaml
-- uses: actions/checkout@v4
-- uses: Yash-Maithani/Repolens@main
-  with:
-    report: repolens-report.html
-- uses: actions/upload-artifact@v4
-  if: ${{ !cancelled() }}
-  with:
-    name: repolens-report
-    path: repolens-report.html
-```
+| Tool | What it does | Pick it when |
+| --- | --- | --- |
+| [import-linter](https://import-linter.readthedocs.io/) | Checks contracts on the imports between Python modules. It has [several contract types](https://import-linter.readthedocs.io/en/stable/contract_types/), such as layers, forbidden and independence, custom ones in Python, and a browser interface to explore a package. | Your project is Python only and you need more kinds of rules than layers and cycles. |
+| [ArchUnit](https://www.archunit.org/userguide/html/000_Index.html) | A Java library. You write rules as Java code in your unit tests, and it checks the compiled bytecode. It covers layers, cycles, annotations, naming and more, and can [freeze existing violations](https://www.archunit.org/userguide/html/000_Index.html#_freezing_arch_rules). | Your project is Java, you want rules in your test suite, or you need rules beyond dependencies. Bytecode also shows dependencies that the source never names, which RepoLens misses. |
+| [dependency-cruiser](https://github.com/sverweij/dependency-cruiser) | Validates and draws the dependencies of JavaScript, TypeScript, LiveScript and CoffeeScript projects with your own rules. It can [ignore known violations](https://github.com/sverweij/dependency-cruiser/blob/main/doc/cli.md#--ignore-known-ignore-known-violations). | Your project is JavaScript or TypeScript. RepoLens does not read those. |
+| RepoLens | Checks layers and cycles in Python and Java source code from one YAML file, with a baseline, a GitHub Action and an HTML report. | You have Python, Java or both in one repository, and layers and cycles are the rules you need. |
 
-The report is then a download on the run's summary page.
+## Tested on real projects
 
-### HTML report
-
-`repolens report` writes everything RepoLens found into one HTML file that you can open from disk, send to a colleague or keep as a CI artifact:
-
-```bash
-repolens report . -o report.html --exclude "tests/fixtures/*"
-```
-
-It takes the same `--config`, `--baseline` and `--exclude` options as `check`, and exits with 0 when the file is written (2 for bad input). [`docs/example-report.html`](docs/example-report.html) is the report of the sample project in `tests/fixtures/rules_project`; download it and open it in a browser.
-
-The report shows, in this order:
-
-- a summary with the real counts: modules per language, dependencies, cycles, violations and problems;
-- the violations, with rules only: new ones first, then the ones in the baseline;
-- the cycles between modules and the loops between packages, with the import lines that form them;
-- a map with one box per package and arrows labelled with the number of dependencies. With rules, the rows are your layers. Loop arrows are red and say "(cycle)"; arrows with a violation are orange and dashed. Click a box, or press Enter on it, to list its modules and dependencies. Above 300 packages the map is left out, because it would be unreadable; the tables stay;
-- a table of all modules, sortable by each column;
-- what RepoLens could not understand: unresolved imports, files with errors, and observations such as an import whose name is computed at run time.
-
-The file needs no internet connection and loads nothing from the web. It contains your module names, file paths and import lines, so share it only with people who may see that code. Without JavaScript the tables and the map still show; sorting, search and the side panel need it.
-
-## What RepoLens will not do
-
-- No AI.
-- No runtime analysis. RepoLens does not run your code.
-- Static imports only. Dynamic imports such as `importlib.import_module(...)` are recorded separately and are never treated like normal imports.
-- No cloud service and no account. Everything runs locally.
+RepoLens was run on Flask, HTTPX, FastAPI, Django, Spring Petclinic, Apache Commons Lang and one private Spring application. [docs/real-world-results.md](https://github.com/Yash-Maithani/Repolens/blob/main/docs/real-world-results.md) has the numbers, the bugs this found, and what RepoLens still gets wrong.
 
 ## Known limitations
 
-- For a file with a syntax error, the reported line number can differ between Python versions, because newer versions of Python report some syntax errors on a different line.
-- Test helper imports that rely on pytest's `sys.path` (for example `from helpers import x` inside `tests/`) show as `external`, because RepoLens only sees the source roots, not the paths pytest adds at run time.
-- Java classes written with their full name in the code (`com.shop.Order o;`, without an import) are not found.
-- Java syntax that the parser does not know yet is reported as a `SyntaxError`, and that file gives no edges. Known cases are `import module ...;` (Java 25) and record patterns with a dotted name, such as `case Shape.Circle(var r)` (Java 21).
+- Only static imports count. `importlib.import_module("x")` is listed, but never breaks a rule. Other ways to load code, such as Spring wiring by name, are not seen.
+- Java: a dependency that the source never names, such as the type in the middle of `a.b().c()`, is not found.
+- Java: if a file declares a nested class, that name never points to a class of the same name in its package, not even in a place where Java would find the other one.
+- Python code is read with the Python that runs RepoLens. A file with newer syntax is a `SyntaxError` and gives no dependencies. `check` warns about each such file, but cannot find the rules it breaks. So run RepoLens with a Python version at least as new as the one your project uses. The line of a syntax error can also differ between versions.
+- Python imports that only work because a tool or script changes `sys.path`, such as `from helpers import x` inside `tests/`, show as `external`.
+- Two pieces of Java syntax give a `SyntaxError`, and that file gives no dependencies: `import module ...;` (Java 25) and record patterns with a dotted name, `case Shape.Circle(var r)` (Java 21). `check` warns about these files too.
+
+## Roadmap
+
+Not promised, and in no fixed order:
+
+- A setting for extra Python source roots, for tests and scripts.
+
+RepoLens will stay without AI, without a cloud service or account, and will never run your code.
+
+## Contributing
+
+See [CONTRIBUTING.md](https://github.com/Yash-Maithani/Repolens/blob/main/CONTRIBUTING.md). Report security problems as described in [SECURITY.md](https://github.com/Yash-Maithani/Repolens/blob/main/SECURITY.md).
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/Yash-Maithani/Repolens/blob/main/LICENSE).

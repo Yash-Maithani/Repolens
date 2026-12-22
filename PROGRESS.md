@@ -4,11 +4,11 @@ Status words: Planned, In progress, Implemented, Tested, Released.
 
 ## Current milestone
 
-Phase 6: self-contained HTML report.
+Phase 7: real-world testing and release preparation.
 
 Status: Tested
 
-Note: Phases 1 to 5 are also Tested. The owner approved D76 to D90 on 2026-12-21, and the Phase 6 rules in SPEC.md are now `[C]`.
+Note: Phases 1 to 6 are also Tested. Nothing is released yet. The owner approved D94 to D114.
 
 ## Phase status
 
@@ -20,17 +20,21 @@ Note: Phases 1 to 5 are also Tested. The owner approved D76 to D90 on 2026-12-21
 | 4 | YAML layers and architecture rules | Tested |
 | 5 | `check` command, baseline with fingerprints, GitHub Action | Tested |
 | 6 | Self-contained HTML report | Tested |
-| 7 | Real-world testing, documentation, release | Planned |
+| 7 | Real-world testing, documentation, release preparation | Tested |
 
 ## Open items for Phase 7
 
-These were found in Phase 6 and deferred by the owner. They are not built yet.
+| Item | Result |
+| --- | --- |
+| Crossing reduction for dense maps | Done (D97). |
+| Data stored twice in large reports | Skipped: the report of Django is 5.1 MB, below the 10 MB limit the owner set. |
+| Screen reader test | Open. The owner tests the report with Windows Narrator. |
+
+## Open items after Phase 7
 
 | Item | Why it matters |
 | --- | --- |
-| Crossing reduction beyond the barycenter ordering, for dense maps | On this repository's map, with packages split by layer, many arrows cross, and a label can still overlap others when no spot along its arrow is free. |
-| Data stored twice in large reports | The tables and the embedded JSON hold the same data, so the report of a 5000-module project is 5.6 MB. |
-| Screen reader test | Only the keyboard and the ARIA attributes were checked. The owner will test the report with Windows Narrator. |
+| Extra Python source roots | 82 imports of project code in the corpus show as `external`. |
 
 ## Decision log
 
@@ -129,6 +133,27 @@ These were found in Phase 6 and deferred by the owner. They are not built yet.
 | D91 | The owner approved D76 to D90, including D86: if the user asked for a report and it cannot be written, the job fails. | Owner decision, 2026-12-21. |
 | D92 | Modules table: a number column (imports in, imports out) sorts descending on the first press, a text column ascending; the next press reverses, and `aria-sort` says which. | Owner decision: with numbers, the biggest values are what people look for first. |
 | D93 | Map boxes: the width estimate counts a wide character (Chinese, Japanese, Korean) as two. A label estimated wider than the room inside its box (box width minus 24 px of padding) gets `textLength` and `lengthAdjust="spacingAndGlyphs"`; other labels get neither. | Owner decision: no font may draw a label past its box. Setting it only when needed keeps the font's own spacing for labels that fit, and the estimate is a pure function of the label, so the output stays deterministic. The estimate (7.5 px a character at 12 px) is wider than common monospace fonts, so in practice only long labels with wide characters get it. |
+| D94 | Bug fix: null characters in Java source are replaced with spaces before parsing. | Found in Commons Lang. Tree-sitter reads a null byte as the end of the input. A space has the same length, so all positions stay right. |
+| D95 | Bug fix: the frozen stdlib list also covers Python 3.14 and 3.15 (10 new names, from the same CPython file as D29). CI also runs on Python 3.14. Not on 3.15: the pinned `tree-sitter` has no ready-made package for it. | Django and FastAPI import `annotationlib`, which was `external`. On Python 3.14 the subset test would have failed. |
+| D96 | Bug fix: a Python file is split into lines once, and evidence texts are cut from those lines instead of with `ast.get_source_segment`. The text is the same (compared on all four Python projects). | The library function splits the whole file again on each call. It took about three quarters of the time on Django. |
+| D97 | Map: after the barycenter rounds, neighbouring blocks are swapped while that removes crossings (transpose). | Measured: TraceX 80 to 61 crossings, this repository 23 to 18, Petclinic with tests 19 to 14. 300 packages with 5000 arrows take 1.3 s. |
+| D98 | Found but not changed, because the rules are `[C]`: Java full names (D63, now replaced by D108) and a nested class name that counts for the whole file (D59). Their real cost is in docs/real-world-results.md. | Changing a confirmed rule is the owner's decision. |
+| D99 | `repolens init <path>` (SPEC.md 7f) is in a new module `repolens.starter`, in the layer `reports`. The path is required, as in every command. A folder without source files is an error (exit 2). The file is opened in mode `x`. | A starter file for nothing would hide a wrong path. Mode `x` cannot overwrite, even if a file appears during the scan. |
+| D100 | One version: `__version__` in `src/repolens/__init__.py`. `pyproject.toml` reads it with setuptools' `attr`. The build needs `setuptools>=77.0.3` for the licence as plain text (`license = "MIT"`). | Two places would drift apart. The older licence table is deprecated in setuptools. |
+| D101 | Open, owner decides: the PyPI name. `repolens` itself has no project, but `repo-lens` exists, and PyPI compares names without `-`, `_` and `.`, so it refuses `repolens` as too similar. The package keeps the name `repolens` until then. | The owner asked not to pick a name. The check is in PyPI's source (`warehouse/packaging/services.py`, `ultranormalize_name`). |
+| D102 | Release workflow (SPEC.md 7g): two jobs, so the code that builds the package never holds the right to upload. The tag must match the version. Uses the setup of the PyPI and GitHub documentation. | A tag `v0.2.0` with version 0.1.0 inside would upload the wrong thing, and PyPI never lets a file be replaced. |
+| D103 | Marketplace: icon `layers`, colour `blue`. The name `RepoLens check` stays. | On 2026-12-22 the Marketplace had no action with "repolens" and GitHub had no user `repolens-check`. |
+| D104 | The README is the launch page. Its detailed usage text moved to `docs/usage.md`. All links and the image use full GitHub addresses. | PyPI shows the same README and cannot follow relative links. |
+| D105 | The README image is Petclinic without tests and `package-info.java`; docs/real-world-results.md says so. | With the tests, the map is wider than the page and its right side is cut off. |
+| D106 | `SECURITY.md` uses GitHub's private vulnerability reporting and names no email address. The owner must switch it on. | An address in a public file is collected by spammers, and it is private. |
+| D107 | The workflows, the action and the examples use the current major versions: `checkout@v7`, `setup-python@v7`, `upload-artifact@v7`. | The old ones run on Node.js 20. GitHub shows a deprecation warning for them, also to every user of the action. |
+| D108 | Owner decision: replaces the part of D63 about full names. Edges of kind `qualified` for Java classes written with their full name, always local, counted like `import`. Schema version 4. The scan looks for them last, so a file never has two kinds of edge to the same class because of a full name. `Class.forName` and `import module` stay out of scope. | They hid 2 of 10 layer violations in TraceX: a check passed when it should have failed. |
+| D109 | Owner decision: `check` and `baseline update` warn about every file whose dependencies are unknown. The exit code stays the same. The action runs on Python 3.14 by default. | A broken rule in such a file was hidden without a word. Exit 1 would punish projects with broken test files. |
+| D110 | Owner decision, closes D101: the package on PyPI is `repolens-check`. The command and the import package stay `repolens`. | PyPI refuses `repolens`. |
+| D111 | A variable hides a full name only in an expression (`shop.Order.MAX`), not in a type or an annotation (`shop.Order o;`). The owner's rule said "no edge" without this difference. | In a type, Java never looks for variables (JLS 6.5). With the short rule, a field named like the package would hide a real dependency, and the check could pass again when it should fail. |
+| D112 | All entries in `errors` give the warning, so also `ShadowedModule` and `DuplicateModule`. The summary on stdout says "in the files that could be read". | Their dependencies are unknown too. Somebody who sees only stdout must not think that everything was checked. |
+| D113 | With unread files, the note about baseline entries that were not found asks to fix those files first, not to run `baseline update`. | A known violation in a file that is broken for now is not fixed. Removing it from the baseline would make it a new violation later. |
+| D114 | Owner decision: the HTML report says the same as `check` about files that could not be read, and links to its Problems section. It uses the functions of `repolens.report` for these sentences and for the note about the baseline. Without such files the page does not change. | The report said "No violations." although a broken file could hide one. With one place for the wording, the two outputs cannot drift apart. |
 
 ## Verification log
 
@@ -166,3 +191,15 @@ These were found in Phase 6 and deferred by the owner. They are not built yet.
 | 2026-12-21 | Sorting in the browser pane, on the rules_project report | Imports in: first press 2,1,1,0,... (`aria-sort` descending), second press ascending. Imports out: descending first. Language and Id: ascending first. |
 | 2026-12-21 | Box labels in the browser pane: a 20-character Chinese package name, a 40-character ASCII one and a short one | All three texts measured inside their boxes (`getBBox`). The Chinese label got `textLength="216"` and was drawn 217 px wide in a 240 px box; the others have no `textLength`. |
 | 2026-12-21 | `pytest -q` (Python 3.11.9, Windows), after D92 and D93 | 303 passed. One new test; no existing test was changed. |
+| 2026-12-22 | Corpus: scan, report and check on Flask, HTTPX, FastAPI, Django, Petclinic, Commons Lang and TraceX | All runs worked. 140 of 140 sampled edges correct. 3 bugs found and fixed. Numbers in docs/real-world-results.md. |
+| 2026-12-22 | The new tests for D94 to D97 before each fix | All failed as expected (the speed test took 38.5 s; after the fix the whole test suite takes about 5 s). |
+| 2026-12-22 | `python -m build`, `twine check --strict`, then the wheel in a new venv outside the repository | Both files pass. `--version`, `scan`, `check` (exit 1 on the sample project), `report` and `init` work. |
+| 2026-12-22 | `pytest -q` (Python 3.11.9, Windows), after Phase 7 | 323 passed. |
+| 2026-12-22 | GitHub Actions run 50977973490 on `phase-7` (commit bb93484) | All 12 jobs passed: `pytest` on Ubuntu and Windows with Python 3.10 to 3.14, `architecture` and `package`. |
+| 2026-12-22 | `pip install git+https://github.com/Yash-Maithani/Repolens@phase-7` in a new venv | Works, `repolens 0.1.0`. |
+| 2026-12-22 | The new tests for full names and for files that could not be read, before the code | The tests for full names could not start without the new kind; 8 of the tests for unread files failed as expected. |
+| 2026-12-22 | All 7 corpus projects scanned again, compared with the scans of Phase 7 | 44 new edges, all `qualified`: 42 in TraceX and 2 in Commons Lang. No edge removed or changed. All 44 read against the source: correct. TraceX: 13 violations (10 layers, 3 loops), before 11. Random samples: still 140 of 140 correct. |
+| 2026-12-22 | `python -m build`, `twine check --strict`, then the `repolens-check` wheel in a new venv outside the repository | Both files pass. `--version`, `init`, `scan`, `check` (exit 1 on the sample project) and `report` work. |
+| 2026-12-22 | `pytest -q` (Python 3.11.9, Windows), after D108 to D113 | 398 passed. Changed tests: the schema version, and the summary of a check with a broken file. |
+| 2026-12-22 | GitHub Actions run 50983265493 on `phase-7` (commit 84cb4ba) | All 12 jobs passed. The action ran on Python 3.14. |
+| 2026-12-22 | `pytest -q` (Python 3.11.9, Windows), after D114; reports of four projects without unread files (two fixtures, Flask, Petclinic) compared with the ones from before | 403 passed; 4 of the 5 new tests failed before the change, the fifth checks that nothing changes. All four reports are byte-identical. Django (6 unread files) shows the new text. |

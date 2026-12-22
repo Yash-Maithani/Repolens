@@ -14,7 +14,7 @@ layers:
     modules: ["repolens.config", "repolens.rules", "repolens.baseline"]
     may_use: [foundation]
   reports:
-    modules: ["repolens.output", "repolens.report", "repolens.html_report", "repolens.layout"]
+    modules: ["repolens.output", "repolens.report", "repolens.html_report", "repolens.layout", "repolens.starter"]
     may_use: [checks, foundation]
   foundation:
     modules: ["repolens.model", "repolens.graph"]

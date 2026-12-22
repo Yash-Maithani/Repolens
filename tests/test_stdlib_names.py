@@ -1,6 +1,6 @@
 """The frozen stdlib list (SPEC.md section 6, decision D8).
 
-CI runs this on Python 3.10, 3.11, 3.12 and 3.13. If a Python version adds a
+CI runs this on every supported Python version. If a Python version adds a
 stdlib module that is missing from the frozen list, this test fails there.
 """
 
@@ -24,6 +24,9 @@ def test_removed_modules_still_count_as_stdlib() -> None:
 
 def test_newer_modules_count_as_stdlib() -> None:
     assert "tomllib" in STDLIB_NAMES  # added in 3.11
+    # Found in Phase 7: real projects already import these, and they showed as external.
+    for name in ["annotationlib", "compression", "profiling"]:  # 3.14, 3.14, 3.15
+        assert name in STDLIB_NAMES
 
 
 def test_common_third_party_names_are_not_stdlib() -> None:

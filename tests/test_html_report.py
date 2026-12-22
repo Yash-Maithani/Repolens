@@ -252,6 +252,92 @@ def test_new_and_known_violations_are_labelled(tmp_path: Path) -> None:
     assert Page(text).data()["violation_status"] == ["known", "new", "new"]
 
 
+def plain(part: str) -> str:
+    """The text a reader sees, without tags."""
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", part)).split())
+
+
+def section_of(text: str, section_id: str) -> str:
+    return text.split(f'<section id="{section_id}"')[1].split("</section>")[0]
+
+
+def test_a_file_that_was_not_read_next_to_no_violations(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project = tmp_path / "project"
+    write_files(project, {"repolens.yml": "version: 1\nno_cycles: modules\n", "bad.py": "def (:\n"})
+    code, text = report(tmp_path, project)
+    assert code == 0
+    assert Page(text).problems == []
+    violations = section_of(text, "violations")
+    assert "No violations." not in text
+    assert plain(violations).endswith(
+        "No new violations in the files that could be read. "
+        "1 file could not be read and was not checked. See Problems ."
+    )
+    assert '<a href="#problems">Problems</a>' in violations
+    summary = section_of(text, "summary")
+    assert "0 new violations in the files that could be read (rules: repolens.yml)." in plain(summary)
+    assert "Files with errors 1 (could not be read, see Problems )" in plain(summary)
+    assert '<a href="#problems">Problems</a>' in summary
+    # The same sentence as the command line.
+    capsys.readouterr()
+    assert cli.main(["check", str(project)]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.strip() in plain(violations)
+    assert "1 file could not be read and was not checked." in captured.err
+
+
+def test_a_file_that_was_not_read_next_to_a_violation(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    shutil.copytree(RULES, project)
+    write_files(project, {"bad.py": "def (:\n", "worse.py": "def (:\n"})
+    code, text = report(tmp_path, project)
+    assert code == 0
+    violations = section_of(text, "violations")
+    note = (
+        "This list may be incomplete: 2 files could not be read and were not checked. See Problems ."
+    )
+    assert note in plain(violations.split("<table")[0])  # before the table, not after it
+    assert '<a href="#problems">Problems</a>' in violations
+    assert violations.count('class="status-new"') == 4  # the violations are still there
+    assert "3 new violations in the files that could be read (rules: repolens.yml)." in plain(
+        section_of(text, "summary")
+    )
+
+
+def test_a_file_that_was_not_read_does_not_look_like_a_fixed_violation(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    shutil.copytree(RULES, project)
+    assert cli.main(["baseline", "update", str(project)]) == 0
+    with (project / "app" / "controller" / "web.py").open("a") as handle:
+        handle.write("def (:\n")
+    code, text = report(tmp_path, project)
+    assert code == 0
+    violations = plain(section_of(text, "violations"))
+    assert "Note: 1 baseline entry is no longer found. It may belong to a file that could not be read" in violations
+    assert "to remove it" not in violations
+
+
+def test_unread_files_are_shown_without_a_config(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_files(project, {"bad.py": "def (:\n"})
+    code, text = report(tmp_path, project)
+    assert "Files with errors 1 (could not be read, see Problems )" in plain(section_of(text, "summary"))
+    assert "in the files that could be read" not in text  # no rules were checked
+
+
+def test_no_word_about_unread_files_when_every_file_was_read(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    write_files(project, {"repolens.yml": "version: 1\nno_cycles: modules\n", "good.py": ""})
+    code, text = report(tmp_path, project)
+    assert code == 0
+    assert "<p>No violations.</p>" in text
+    assert "<dt>Files with errors</dt><dd>0</dd>" in text
+    assert "0 new violations in repolens.yml. No baseline was used." in text
+    assert "could not be read" not in text and "may be incomplete" not in text
+
+
 def test_the_panel_data_lists_each_package_and_its_dependencies(tmp_path: Path) -> None:
     code, text = report(tmp_path, RULES)
     data = Page(text).data()

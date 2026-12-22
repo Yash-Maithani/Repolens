@@ -96,7 +96,7 @@ def test_top_level_keys_and_trailing_newline() -> None:
         "schema_version",
         "violations",
     ]
-    assert json.loads(text)["schema_version"] == 3
+    assert json.loads(text)["schema_version"] == 4
 
 
 def test_lists_are_sorted() -> None:

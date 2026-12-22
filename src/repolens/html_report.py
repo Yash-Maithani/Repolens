@@ -54,10 +54,12 @@ from repolens.model import (
     edge_sort_key,
 )
 from repolens.output import to_dict, violation_sort_key
+from repolens.report import stale_note, summary_line, unread_count
 from repolens.rules import assign_layers, check_cycles, package_of
 
 MAX_PACKAGES = 300  # above this, the map is not drawn: it would be too dense to read
 NO_LAYER = "not in a layer"
+PROBLEMS_LINK = '<a href="#problems">Problems</a>'
 TOP_LEVEL = "(top level)"  # how the package "." is shown: modules that are in no package
 
 # Box widths come from the label length. Labels use a monospace font, where
@@ -348,11 +350,19 @@ def _summary(c: _Context) -> str:
     if c.comparison is None:
         rules = "Not checked: no repolens.yml in the scanned folder and no --config."
     else:
-        rules = f"{_count(len(c.comparison.new), 'new violation')} in {_e(c.config_name)}"
+        rules = _count(len(c.comparison.new), "new violation")
+        if c.result.errors:
+            rules += f" in the files that could be read (rules: {_e(c.config_name)})"
+        else:
+            rules += f" in {_e(c.config_name)}"
         if c.baseline_used:
             rules += f", {len(c.comparison.known)} known from the baseline ({_e(c.baseline_name)})."
         else:
             rules += ". No baseline was used."
+
+    errors = str(len(c.result.errors))
+    if c.result.errors:
+        errors += f" (could not be read, see {PROBLEMS_LINK})"
 
     rows = [
         ("Folder", f"<code>{_e(c.folder)}</code>"),
@@ -363,7 +373,7 @@ def _summary(c: _Context) -> str:
         ("Loops between packages", str(len(c.loops))),
         ("Rules", rules),
         ("Unresolved imports", str(unresolved)),
-        ("Files with errors", str(len(c.result.errors))),
+        ("Files with errors", errors),
         ("Observations", str(len(c.result.observations))),
     ]
     items = "".join(f"<dt>{name}</dt><dd>{value}</dd>\n" for name, value in rows)
@@ -379,20 +389,28 @@ def _violations(c: _Context) -> str:
         f"no_cycles: <code>{_e(c.config.no_cycles)}</code>. "
         "New violations come first; they fail <code>repolens check</code>.</p>\n"
     ]
+    unread = c.result.errors
     if comparison.stale:
-        stale = len(comparison.stale)
-        entries, them = ("entry is", "it") if stale == 1 else ("entries are", "them")
-        parts.append(
-            f"<p>Note: {stale} baseline {entries} no longer found. "
-            f"Run <code>repolens baseline update</code> to remove {them}.</p>\n"
-        )
+        # The note marks the command with backticks, as text on a terminal does.
+        note = re.sub(r"`([^`]+)`", r"<code>\1</code>", _e(stale_note(comparison, unread)))
+        parts.append(f"<p>Note: {note}</p>\n")
     new = set(comparison.new)
     ordered = sorted(
         comparison.new + comparison.known, key=lambda v: (v not in new, violation_sort_key(v))
     )
+    # A broken rule in a file that could not be read is not found, so neither
+    # an empty list nor a list with violations may look complete (D114).
+    not_read = f"{unread_count(unread)} See {PROBLEMS_LINK}." if unread else ""
     if not ordered:
-        parts.append("<p>No violations.</p>\n")
+        if unread:
+            summary = _e(summary_line(comparison, c.baseline_used, unread))
+            parts.append(f"<p>{summary} {not_read}</p>\n")
+        else:
+            parts.append("<p>No violations.</p>\n")
         return _section("violations", "Violations", "".join(parts))
+
+    if unread:
+        parts.append(f"<p>This list may be incomplete: {not_read}</p>\n")
 
     head = _head(["Status", "Rule", "Dependency", "Location", "Evidence"])
     groups: list[str] = []

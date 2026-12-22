@@ -1,5 +1,8 @@
 name: RepoLens check
 description: Fail when a change breaks the architecture rules in repolens.yml. Violations in the baseline are allowed.
+branding:
+  icon: layers
+  color: blue
 inputs:
   path:
     description: Folder to check, relative to the repository root.
@@ -14,15 +17,15 @@ inputs:
     description: Patterns of files to skip, one per line (as --exclude).
     default: ""
   python-version:
-    description: Python version to run RepoLens with (3.10 or newer).
-    default: "3.12"
+    description: Python version to run RepoLens with (3.10 or newer). Python files with syntax newer than this version cannot be checked.
+    default: "3.14"
   report:
     description: If set, also write the HTML report to this file, relative to the repository root. Upload it with actions/upload-artifact. The check result does not change.
     default: ""
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5
+    - uses: actions/setup-python@v7
       with:
         python-version: ${{ inputs.python-version }}
     - name: Install RepoLens

@@ -43,9 +43,9 @@ resolver.py was written by the agent at the owner's request (see D39). Explain a
 
 ## Non-negotiable requirements
 
-1. Dependency evidence: `import`, `same_package` and `dynamic` stay
-   distinct. Only resolved dependencies (import, same_package) count for
-   architecture rules. Dynamic findings never fail a rule.
+1. Dependency evidence: `import`, `same_package`, `qualified` and `dynamic`
+   stay distinct. Only resolved dependencies (import, same_package,
+   qualified) count for architecture rules. Dynamic findings never fail a rule.
 2. Reproducibility: repo-relative paths, `/` separators, sorted output,
    no absolute paths, no timestamps, no machine-specific values, and a
    committed baseline (later phase).

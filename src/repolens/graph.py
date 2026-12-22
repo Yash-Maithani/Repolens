@@ -23,11 +23,11 @@ from repolens.model import Cycle, Edge, EdgeKind, ImportClass, edge_sort_key
 
 # Only resolved dependencies count (AGENTS.md requirement 1). Dynamic edges
 # never count, because a cycle is an architecture rule.
-COUNTED_KINDS = frozenset({EdgeKind.IMPORT, EdgeKind.SAME_PACKAGE})
+COUNTED_KINDS = frozenset({EdgeKind.IMPORT, EdgeKind.SAME_PACKAGE, EdgeKind.QUALIFIED})
 
 
 def counted_edges(edges: Iterable[Edge]) -> list[Edge]:
-    """Keep only the edges that count for the graph: local, and import or same_package."""
+    """Keep only the edges that count for the graph: local, and of a resolved kind."""
     return [
         edge
         for edge in edges

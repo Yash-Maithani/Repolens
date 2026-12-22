@@ -16,6 +16,8 @@ classic layered drawing method (Sugiyama) in four steps:
    block stay next to each other. An arrow that skips rows gets a waypoint
    in every row it crosses; waypoints are ordered like nodes, so the arrow
    goes around the boxes in that row instead of through them.
+   Then neighbours in a row change places wherever that removes crossings
+   (transpose), which the averages alone do not always find.
 4. Coordinates: rows are centered, and each arrow gets its own start and end
    point (port) on the box, so arrowheads do not pile up. Each arrow's label
    goes on its curve, at the first spot that is clear of boxes and labels.
@@ -29,6 +31,7 @@ rounding can differ between machines.
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -193,7 +196,50 @@ def order_rows(
                 _place(new, position)
         if not changed:
             break
-    return ordered
+    return _transpose(ordered, neighbours, row_of, block_of)
+
+
+def _transpose(
+    rows: list[list[str]],
+    neighbours: Mapping[str, set[str]],
+    row_of: Mapping[str, int],
+    block_of: Mapping[str, str],
+) -> list[list[str]]:
+    """Swap neighbouring blocks in a row while a swap removes crossings (D97).
+
+    Only the arrows of the two swapped blocks can cross more or less often,
+    so only those are counted. A swap needs strictly fewer crossings, so the
+    total always goes down and the loop ends. Rows and blocks are visited in
+    a fixed order, so the result is the same every time.
+    """
+    index = {node: number for row in rows for number, node in enumerate(row)}
+
+    def ends(block: list[str], row: int) -> list[int]:
+        """Where the arrows between this block and the given row end, sorted."""
+        return sorted(index[m] for node in block for m in neighbours[node] if row_of[m] == row)
+
+    changed = True
+    while changed:
+        changed = False
+        for number, row in enumerate(rows):
+            members: dict[str, list[str]] = {}
+            for node in row:  # the members of a block are next to each other
+                members.setdefault(block_of[node], []).append(node)
+            order = list(members.values())
+            sides = [(ends(block, number - 1), ends(block, number + 1)) for block in order]
+            for left in range(len(order) - 1):
+                now = swapped = 0
+                for a, b in zip(sides[left], sides[left + 1]):
+                    now += sum(bisect_left(b, x) for x in a)  # b ends left of a: they cross
+                    swapped += sum(len(b) - bisect_right(b, x) for x in a)
+                if swapped < now:
+                    order[left], order[left + 1] = order[left + 1], order[left]
+                    sides[left], sides[left + 1] = sides[left + 1], sides[left]
+                    changed = True
+            rows[number] = [node for block in order for node in block]
+            for position, node in enumerate(rows[number]):
+                index[node] = position
+    return rows
 
 
 def compute_layout(

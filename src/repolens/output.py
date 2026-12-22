@@ -32,7 +32,7 @@ def to_dict(result: ScanResult) -> dict[str, Any]:
         "observations": [
             _observation(o) for o in sorted(result.observations, key=_observation_key)
         ],
-        "errors": [_error(e) for e in sorted(result.errors, key=_error_key)],
+        "errors": [_error(e) for e in sorted(result.errors, key=error_sort_key)],
         "cycles": [_cycle(c) for c in sorted(result.cycles, key=_cycle_key)],
         "violations": None
         if result.violations is None
@@ -72,7 +72,7 @@ def _observation_key(o: Observation) -> tuple:
     return (o.file, o.line, o.reason, o.text)
 
 
-def _error_key(e: FileError) -> tuple:
+def error_sort_key(e: FileError) -> tuple:
     # A missing line (None) sorts before any number.
     return (e.file, e.line is not None, e.line or 0, e.type)
 

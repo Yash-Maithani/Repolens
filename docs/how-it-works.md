@@ -101,6 +101,18 @@ The extractor lists the used names: `Order`, `User`, `String`. For each one, `re
 
 The order matters. If `shop` had its own `User`, it would win over `import model.*;` (test `test_same_package_wins_over_a_wildcard_import`).
 
+**A class can be written with its full name.** `com.shop.Order o;` needs no import and can point to any package. The extractor lists every name with dots, and `resolve_full_names` looks each one up in the same table as an import, dropping parts from the end. Example, `app/Main.java` in a project with the class `shop.Order`:
+
+| Code | Tried | Result |
+| --- | --- | --- |
+| `shop.Order o;` | `shop.Order` | `qualified` edge |
+| `shop.Order.Line l;` | `shop.Order.Line`, then `shop.Order` | `qualified` edge to `shop.Order` |
+| `shop.Order.MAX` | `shop.Order.MAX`, then `shop.Order` | `qualified` edge to `shop.Order` |
+| `shop.Order.MAX`, and the file has a variable `shop` | nothing | no edge: `Order` is a field of that variable |
+| `java.util.List l;` | `java.util.List`, then `java.util` | no edge: not a class of this project |
+
+Only an expression such as `shop.Order.MAX` can mean a variable. In a type, such as `shop.Order o;`, Java never looks for variables, so there a variable changes nothing (test `test_a_type_is_never_a_variable`). This step runs last: a class that already has an edge from this file gets no second one.
+
 **Why a parser and not a text search?** The word `Order` also appears in comments, in strings and in names like `Map.Order`. Tree-sitter turns the file into a tree in which every word has a role, and RepoLens only takes the roles that mean "this is a class" (the `_NAMES` query in `extractor.py`, test `test_names_that_are_not_the_class_give_no_edge`).
 
 ## 5. Checking your rules
@@ -164,6 +176,8 @@ Example: five packages (test `test_layout_of_a_known_small_graph`).
 
 The second round changes nothing, so it stops (after at most four rounds in any case). When two nodes have the same barycenter, the sorted id decides, so the input order never matters. All averages are exact fractions (`fractions.Fraction`), never floats, so no rounding can differ between machines.
 
+Averages do not find every improvement. So at the end, each pair of neighbours in a row is compared as it stands and swapped: if the swap gives fewer crossings, it stays. Only the arrows of those two boxes have to be counted, because no other pair of arrows changes. Every swap that stays makes the total smaller, and the total cannot go below zero, so this always ends. In this example there is nothing to swap.
+
 **Step 4: coordinates.** Box widths come from the label length. Each row is centered, rows are 112 pixels apart, and every number is a whole pixel. Each arrow gets its own start and end point on the box, so arrowheads do not pile up, and is drawn as a smooth curve through its waypoints. Its number goes at the first spot along the curve that covers no box and no other label.
 
 ```text
@@ -193,4 +207,4 @@ With a `repolens.yml`, step 2 is skipped: the rows are your layers, in the order
 13. `src/repolens/layout.py`: section 7 of this guide.
 14. `src/repolens/html_report.py`, then `src/repolens/templates/`: the HTML report, its CSS and its small script.
 15. `src/repolens/cli.py`: the commands.
-16. `tests/test_resolver.py`, `tests/test_graph.py`, `tests/test_java_same_package.py` and `tests/test_layout.py`: the examples used in this guide.
+16. `tests/test_resolver.py`, `tests/test_graph.py`, `tests/test_java_same_package.py`, `tests/test_java_full_names.py` and `tests/test_layout.py`: the examples used in this guide.

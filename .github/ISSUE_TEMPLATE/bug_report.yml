@@ -1,0 +1,44 @@
+name: Bug report
+description: RepoLens gives a wrong result or an error
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: RepoLens version
+      description: The output of `repolens --version`
+      placeholder: repolens 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: repolens check . --exclude "tests/*"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Python version and operating system
+      placeholder: Python 3.12, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Copy the output, or the wrong part of the JSON or the report.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Smallest example
+      description: The few lines of source code, and of repolens.yml if you use one, that show the problem. Remove anything private.

@@ -6,6 +6,8 @@ The fixture is tests/fixtures/imports_project/app/auth/service.py.
 
 from __future__ import annotations
 
+import ast
+import time
 from pathlib import Path
 
 import pytest
@@ -18,6 +20,7 @@ from repolens.python.extractor import (
     ExtractResult,
     RawImport,
     extract_file,
+    extract_source,
 )
 
 PROJECT = FIXTURES / "imports_project"
@@ -129,3 +132,32 @@ def test_decode_error_goes_to_errors(tmp_path: Path) -> None:
         None,
         "UnicodeDecodeError",
     )
+
+
+def test_many_imports_in_a_long_file_are_fast() -> None:
+    # Phase 7: the whole file was split into lines again for every import, so
+    # scanning Django took 31 seconds. Now this takes well under a second; before, over 30.
+    source = "value = 1  # some text to make the line longer\n" * 20_000
+    source += "".join(f"import module{number}\n" for number in range(500))
+    start = time.perf_counter()
+    result = extract_source(source, "long.py")
+    assert time.perf_counter() - start < 5
+    assert result.imports[-1].evidence.line == 20_500
+    assert result.imports[-1].evidence.text == "import module499"
+
+
+def test_evidence_text_is_the_source_segment() -> None:
+    # Columns in the syntax tree count UTF-8 bytes, not characters, and a form
+    # feed does not end a line in Python.
+    source = (
+        'é = "ü"; import a.b; é = 2\n'
+        "\x0cx = 1\n"
+        "from c import (  # ü\n    d,\n    e,\n); y = 1\n"
+    )
+    texts = [raw.evidence.text for raw in extract_source(source, "x.py").imports]
+    expected = [
+        " ".join(ast.get_source_segment(source, node).split())
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+    ]
+    assert texts == expected == ["import a.b", "from c import ( # ü d, e, )"]
