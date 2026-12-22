@@ -49,3 +49,13 @@ def test_dotted_record_pattern_is_an_error() -> None:
 def test_deeply_nested_code_does_not_hit_the_recursion_limit() -> None:
     nested = "(" * 3000 + "1" + ")" * 3000
     assert error_line("class A {\n int x = " + nested + ";\n int = ;\n}\n") is not None
+
+
+def test_null_character_in_a_string_or_comment_is_valid() -> None:
+    # Legal Java, found in a real test file (Phase 7). The parser library
+    # reads a null byte as the end of the input.
+    assert error_line('class A {\n  String s = "a\0b";\n  // c\0d\n}\n') is None
+
+
+def test_null_character_does_not_move_line_numbers() -> None:
+    assert error_line('class A {\n  String s = "a\0b";\n  int = ;\n}\n') == 3

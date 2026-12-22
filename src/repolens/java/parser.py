@@ -24,8 +24,13 @@ _PARSER = Parser(JAVA)
 
 
 def parse(source: bytes) -> Tree:
-    """Parse UTF-8 encoded Java source. Never raises for invalid Java."""
-    return _PARSER.parse(source)
+    """Parse UTF-8 encoded Java source. Never raises for invalid Java.
+
+    A null byte is legal in a Java string or comment, but Tree-sitter reads it
+    as the end of the input. A space has the same length, so every position
+    and line number stays right (D94).
+    """
+    return _PARSER.parse(source.replace(b"\0", b" "))
 
 
 def line_of(node: Node) -> int:
