@@ -1,6 +1,6 @@
 # Results on real projects
 
-RepoLens 0.1.0 on seven projects, on 2026-12-22, with Python 3.11.9 on Windows 11. Times are the best of two or three runs and include starting Python. "Edges" are imports and same-package uses; one import line can give several.
+RepoLens 0.1.0 on seven projects, on 2026-12-22, with Python 3.11.9 on Windows 11. Times are the best of two or three runs and include starting Python. "Edges" are imports, same-package uses and full class names; one import line can give several.
 
 Each project was scanned as it is, tests and examples included. The public ones were cloned with `--depth 1` at the commit shown.
 
@@ -8,7 +8,7 @@ Each project was scanned as it is, tests and examples included. The public ones 
 
 - **Correct edges.** 20 local edges per project were picked at random (Python's `random.Random(20261222).sample`, on the edges in the order of the JSON). Each was compared with the source files: the line holds that text, and the target file is the one the import or the class name means. A separate script that uses no RepoLens code did the comparison, and the list was read by hand.
 - **Problems.** Every unresolved import and every file with an error was read and explained.
-- **Missing edges, Java only.** A second script removed comments and strings, searched each file for the class names of its own and its wildcard-imported packages, and compared that with the edges. It also looked for full class names in the code.
+- **Missing edges, Java only.** A second script removed comments and strings, searched each file for the class names of its own and its wildcard-imported packages, and compared that with the edges. It also looked for full class names in the code. All 44 edges that come from a full class name were read by hand and checked by a third script: the line has the name, it is the first such line, the target file declares the class, and there is no second edge to it. All 44 are correct.
 
 20 edges are a small sample. 20 of 20 correct does not prove that every edge is.
 
@@ -88,7 +88,7 @@ The unresolved import is a real problem in the project: a documentation example 
 
 | | |
 | --- | --- |
-| Scan, report, check | 0.34 s, 0.34 s, 0.43 s |
+| Scan, report, check | 0.32 s, 0.35 s, 0.34 s |
 | Modules | 50 Java |
 | Edges | 91 local (67 of them same-package), 79 stdlib, 365 external, 0 unresolved |
 | Files with errors | 0 |
@@ -142,17 +142,17 @@ The image in the README is this report with `--exclude "src/test/*" --exclude "*
 
 | | |
 | --- | --- |
-| Scan, report | 2.2 s, 2.3 s |
+| Scan, report | 1.9 s, 2.0 s |
 | Modules | 666 Java |
-| Edges | 1937 local (1147 of them same-package), 2177 stdlib, 2077 external, 0 unresolved |
+| Edges | 1939 local (1147 of them same-package, 2 by full name), 2177 stdlib, 2077 external, 0 unresolved |
 | Files with errors | 0 (1 before the fix below) |
 | Observations | 0 |
 | Cycles between modules | 7, the largest with 46 modules |
 | Report size | 2.8 MB |
 | Sampled edges correct | 20 of 20 |
-| Missing edges found | 8 |
+| Missing edges found | 6 |
 
-2 missing edges are classes written with their full name. The other 6 are builder classes that implement the interface `Builder` of their package and also declare a nested class `Builder`. Both are known limitations.
+The 6 missing edges are builder classes that implement the interface `Builder` of their package and also declare a nested class `Builder`. This is a known limitation.
 
 ## A private Spring application (TraceX)
 
@@ -160,18 +160,18 @@ A project of the author of RepoLens. Only totals are shown.
 
 | | |
 | --- | --- |
-| Scan, report, check | 0.8 s, 0.8 s, 1.1 s |
+| Scan, report, check | 0.8 s, 0.8 s, 0.8 s |
 | Modules | 195 Java |
-| Edges | 896 local (71 of them same-package), 554 stdlib, 1318 external, 0 unresolved |
+| Edges | 938 local (71 of them same-package, 42 by full name), 554 stdlib, 1318 external, 0 unresolved |
 | Files with errors | 0 |
 | Observations | 0 |
 | Cycles between modules | 0 |
-| Violations | 11: 8 between layers and 3 loops between packages |
-| Report size | 0.95 MB |
+| Violations | 13: 10 between layers and 3 loops between packages |
+| Report size | 0.97 MB |
 | Sampled edges correct | 20 of 20 |
-| Missing edges found | 42, of which 19 are outside the tests |
+| Missing edges found | 0 (42 before the fix below) |
 
-All 42 missing edges are classes written with their full name, without an import. 2 of them go from a controller to the model, which the rules used here forbid. So the check should have found 10 layer violations and found 8.
+19 of the 42 edges by full name are outside the tests. 2 of them go from a controller to the model, which the rules used here forbid. Before RepoLens read full names, the check found only 8 of the 10 layer violations.
 
 ## Bugs found and fixed
 
@@ -179,14 +179,15 @@ All 42 missing edges are classes written with their full name, without an import
 | --- | --- | --- |
 | A Java file with a null character in a string or comment (legal Java) was reported as a `SyntaxError` and gave no edges. | Commons Lang | The null character is replaced with a space before parsing. |
 | Modules that are new in Python 3.14 and 3.15, such as `annotationlib`, were classified as `external`. | Django, FastAPI | The frozen stdlib list now covers Python 3.10 to 3.15. |
+| Java classes written with their full name, without an import, gave no edge, so a check could pass when it should fail. | TraceX, Commons Lang | They give an edge of kind `qualified`: 42 more edges and 2 more violations in TraceX, 2 more edges in Commons Lang. No other edge changed. |
+| `check` said "No new violations." without a word about files it could not read. | Django | It names and counts them: 6 files for Django on Python 3.11. |
 | Each file was split into lines again for every import in it. | Django, FastAPI | It is split once. Django went from 31 s to 8 s and FastAPI from 8 s to 2 s, with identical output. |
 
 The dependency map also changed. On the densest maps, swapping neighbouring boxes removes about a quarter of the arrow crossings: from 80 to 61 for the private application, and from 23 to 18 for RepoLens itself. Maps like Petclinic's without tests had none before.
 
 ## What remains
 
-- **Java classes written with their full name are missed.** This is the most important gap: in the private application it hid 2 violations.
 - **Project code that relies on `sys.path` counts as external.** 82 edges in the four Python projects, all in tests, examples, documentation tools and scripts.
 - **A nested class hides a class of the same name in the package for the whole file.** 6 edges in Commons Lang.
-- **Python syntax newer than the Python that runs RepoLens** makes a file give no edges. 5 files in Django.
+- **Python syntax newer than the Python that runs RepoLens** makes a file give no edges. 5 files in Django. `check` warns about them, and the GitHub Action runs on Python 3.14.
 - Dense maps still have many crossings. 61 can be followed, but not at a glance.

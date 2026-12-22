@@ -101,6 +101,18 @@ The extractor lists the used names: `Order`, `User`, `String`. For each one, `re
 
 The order matters. If `shop` had its own `User`, it would win over `import model.*;` (test `test_same_package_wins_over_a_wildcard_import`).
 
+**A class can be written with its full name.** `com.shop.Order o;` needs no import and can point to any package. The extractor lists every name with dots, and `resolve_full_names` looks each one up in the same table as an import, dropping parts from the end. Example, `app/Main.java` in a project with the class `shop.Order`:
+
+| Code | Tried | Result |
+| --- | --- | --- |
+| `shop.Order o;` | `shop.Order` | `qualified` edge |
+| `shop.Order.Line l;` | `shop.Order.Line`, then `shop.Order` | `qualified` edge to `shop.Order` |
+| `shop.Order.MAX` | `shop.Order.MAX`, then `shop.Order` | `qualified` edge to `shop.Order` |
+| `shop.Order.MAX`, and the file has a variable `shop` | nothing | no edge: `Order` is a field of that variable |
+| `java.util.List l;` | `java.util.List`, then `java.util` | no edge: not a class of this project |
+
+Only an expression such as `shop.Order.MAX` can mean a variable. In a type, such as `shop.Order o;`, Java never looks for variables, so there a variable changes nothing (test `test_a_type_is_never_a_variable`). This step runs last: a class that already has an edge from this file gets no second one.
+
 **Why a parser and not a text search?** The word `Order` also appears in comments, in strings and in names like `Map.Order`. Tree-sitter turns the file into a tree in which every word has a role, and RepoLens only takes the roles that mean "this is a class" (the `_NAMES` query in `extractor.py`, test `test_names_that_are_not_the_class_give_no_edge`).
 
 ## 5. Checking your rules
@@ -195,4 +207,4 @@ With a `repolens.yml`, step 2 is skipped: the rows are your layers, in the order
 13. `src/repolens/layout.py`: section 7 of this guide.
 14. `src/repolens/html_report.py`, then `src/repolens/templates/`: the HTML report, its CSS and its small script.
 15. `src/repolens/cli.py`: the commands.
-16. `tests/test_resolver.py`, `tests/test_graph.py`, `tests/test_java_same_package.py` and `tests/test_layout.py`: the examples used in this guide.
+16. `tests/test_resolver.py`, `tests/test_graph.py`, `tests/test_java_same_package.py`, `tests/test_java_full_names.py` and `tests/test_layout.py`: the examples used in this guide.

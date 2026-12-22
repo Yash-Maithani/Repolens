@@ -72,6 +72,8 @@ Java classes can use other classes of their own package without an import. RepoL
 }
 ```
 
+A class can also be written with its full name, as in `com.shop.model.User user;`. That needs no import either. It is an edge of kind `qualified`, unless the file already has another edge to that class.
+
 Classes in one package often use each other, so expect more cycles in Java projects than in Python projects.
 
 ## Architecture rules
@@ -133,6 +135,17 @@ repolens baseline update .
 
 This writes `repolens-baseline.json`. From then on `check` fails only on new violations. The file has no line numbers, so editing code does not break it. When you fix an accepted violation, `check` reminds you to run `baseline update` again, so the list only gets shorter.
 
+A file that RepoLens cannot read, for example because of a syntax error, has no known dependencies, so a broken rule in it cannot be found. `check` and `baseline update` name every such file on stderr and count them. The exit code stays the same, because projects can contain broken files on purpose:
+
+```text
+$ repolens check .
+repolens: warning: app/web/page.py:2: SyntaxError, so its dependencies are unknown
+repolens: warning: 1 file could not be read and was not checked.
+No new violations in the files that could be read.
+```
+
+Python files are read with the Python that runs RepoLens. If your project uses newer syntax than that Python knows, you get this warning for valid code: run RepoLens with a newer Python. Use `--exclude` for files that are broken on purpose.
+
 On GitHub, use the action. New violations then show on their line in the pull request:
 
 ```yaml
@@ -143,7 +156,9 @@ On GitHub, use the action. New violations then show on their line in the pull re
       tests/fixtures/*
 ```
 
-Other inputs: `path`, `config`, `baseline`, `python-version` and `report`. Pin the action to a release tag, as here, or to a commit hash. RepoLens checks itself this way: see `repolens.yml`, `repolens-baseline.json` and the `architecture` job in `.github/workflows/test.yml`.
+Files that could not be read are shown as warnings.
+
+Other inputs: `path`, `config`, `baseline`, `python-version` (default `3.14`) and `report`. Pin the action to a release tag, as here, or to a commit hash. RepoLens checks itself this way: see `repolens.yml`, `repolens-baseline.json` and the `architecture` job in `.github/workflows/test.yml`.
 
 To keep the HTML report of each run, set `report` to a file name and upload that file. `if: ${{ !cancelled() }}` uploads it also when the check failed, which is when you want to read it. The report does not change the check result.
 
