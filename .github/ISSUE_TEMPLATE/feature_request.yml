@@ -1,0 +1,21 @@
+name: Feature request
+description: Something RepoLens should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What do you want to find out or prevent in your project?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How it could work, for example the command or the lines in repolens.yml.
+  - type: textarea
+    id: today
+    attributes:
+      label: What you do today
+      description: Another tool, a script, or nothing.
