@@ -45,7 +45,7 @@ The JSON lists the modules, every import with the file and line it came from (`e
   ],
   "edges": [ ... ],
   ...
-  "schema_version": 3,
+  "schema_version": 4,
   "violations": null
 }
 ```

@@ -16,6 +16,7 @@ class EdgeKind(Enum):
 
     IMPORT = "import"
     SAME_PACKAGE = "same_package"
+    QUALIFIED = "qualified"  # Java: the full name in the code, without an import
     DYNAMIC = "dynamic"
 
 
@@ -142,4 +143,4 @@ class ScanResult:
     # None means no config was used, so nothing was checked. An empty list means
     # the rules were checked and nothing is wrong.
     violations: list[LayerViolation | CycleViolation] | None = None
-    schema_version: int = 3
+    schema_version: int = 4

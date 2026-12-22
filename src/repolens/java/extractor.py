@@ -10,6 +10,8 @@ What is read:
 - every import statement
 - every class name the code uses, for example `Order` in `Order o;`. Classes
   of the same package need no import, so this is the only trace they leave.
+- every full name the code uses, for example `com.shop.Order` in
+  `com.shop.Order o;`. It needs no import either.
 """
 
 from __future__ import annotations
@@ -31,6 +33,8 @@ TYPE_DECLARATIONS = frozenset(
         "annotation_type_declaration",
     }
 )
+
+_TYPE_NAMES = frozenset({"type_identifier", "scoped_type_identifier", "generic_type"})
 
 # A query describes shapes to look for in the syntax tree. Tree-sitter finds
 # all of them in one fast pass, and returns the nodes marked with an @label.
@@ -66,6 +70,34 @@ _NAMES = Query(
     """,
 )
 
+# Full names, for example com.shop.Order. Each inner part of a name is found
+# too (com.shop inside com.shop.Order); _full_names keeps only the whole name.
+_FULL_NAMES = Query(
+    JAVA,
+    """
+    (scoped_type_identifier) @type                       ; com.shop.Order o;
+    (annotation name: (scoped_identifier) @type)         ; @com.shop.Order(1)
+    (marker_annotation name: (scoped_identifier) @type)  ; @com.shop.Order
+
+    ; com.shop.Order.MAX, com.shop.Order.create(), com.shop.Order::new. The
+    ; same shape is also a field of a variable: order.customer.name
+    (field_access) @expression
+
+    ; Every way to declare a variable, a parameter or a field.
+    (variable_declarator name: (identifier) @variable)
+    (formal_parameter name: (identifier) @variable)
+    (catch_formal_parameter name: (identifier) @variable)
+    (enhanced_for_statement name: (identifier) @variable)
+    (resource name: (identifier) @variable)
+    (lambda_expression parameters: (identifier) @variable)
+    (inferred_parameters (identifier) @variable)
+    (instanceof_expression name: (identifier) @variable)
+    (type_pattern (identifier) @variable)
+    (record_pattern_component (identifier) @variable)
+    (enum_constant name: (identifier) @variable)
+    """,
+)
+
 
 @dataclass(frozen=True)
 class JavaImport:
@@ -98,6 +130,10 @@ class JavaFile:
     # Class names the code uses but does not declare, with the first line that
     # uses each one, in order of appearance.
     uses: tuple[tuple[str, Evidence], ...] = ()
+    # Full names in the code, as parts, with the first line of each one, in
+    # order of appearance. Most of them are fields of a variable or classes
+    # of a library: only the resolver knows which ones are in the repository.
+    full_names: tuple[tuple[tuple[str, ...], Evidence], ...] = ()
     error: FileError | None = None
 
 
@@ -156,6 +192,7 @@ def extract_source(source: str, rel_path: str, error: FileError | None = None) -
         types=tuple(types),
         imports=tuple(imports),
         uses=_used_names(root, source, rel_path) if error is None else (),
+        full_names=_full_names(root, source, rel_path) if error is None else (),
         error=error,
     )
 
@@ -192,6 +229,66 @@ def _used_names(root: Node, source: str, rel_path: str) -> tuple[tuple[str, Evid
         line = line_of(node)
         uses[name] = Evidence(rel_path, line, " ".join(lines[line - 1].split()))
     return tuple(uses.items())
+
+
+def _full_names(
+    root: Node, source: str, rel_path: str
+) -> tuple[tuple[tuple[str, ...], Evidence], ...]:
+    """Find every dotted name that can start with a package.
+
+    In an expression, a variable wins over a package of the same name (Java
+    Language Specification 6.4.2). A variable counts for the whole file, not
+    only where Java has it in scope. In front of a type name Java never looks
+    for variables, so there a variable changes nothing.
+    """
+    found = QueryCursor(_FULL_NAMES).captures(root)
+    variables = {_text(node) for node in found.get("variable", [])}
+    nodes = [(node, False) for node in found.get("type", [])]
+    nodes += [(node, True) for node in found.get("expression", [])]
+    # com.shop and com.shop.Order start at the same place: the longest first.
+    nodes.sort(key=lambda pair: (pair[0].start_byte, -pair[0].end_byte))
+    lines = source.split("\n")  # as in _used_names
+
+    names: dict[tuple[str, ...], Evidence] = {}
+    seen_start = -1
+    for node, is_expression in nodes:
+        if node.start_byte == seen_start:
+            continue  # the start of a name that is already read
+        parts = _full_name_parts(node)
+        if not parts:
+            continue
+        seen_start = node.start_byte
+        if parts in names or (is_expression and parts[0] in variables):
+            continue
+        line = line_of(node)
+        names[parts] = Evidence(rel_path, line, " ".join(lines[line - 1].split()))
+    return tuple(names.items())
+
+
+def _full_name_parts(node: Node) -> tuple[str, ...]:
+    """The parts of a dotted name, or () if it is more than names and dots.
+
+    Type arguments and annotations inside the name are left out:
+    com.shop.Box<String>.Line -> ("com", "shop", "Box", "Line")
+    shop().Order starts with a method call -> ()
+    """
+    parts: list[str] = []
+    while node.type not in ("identifier", "type_identifier"):
+        if node.type == "field_access":
+            parts.append(_text(node.child_by_field_name("field")))
+            node = node.child_by_field_name("object")
+        elif node.type == "scoped_identifier":
+            parts.append(_text(node.child_by_field_name("name")))
+            node = node.child_by_field_name("scope")
+        elif node.type in ("scoped_type_identifier", "generic_type"):
+            names = [child for child in node.named_children if child.type in _TYPE_NAMES]
+            if node.type == "scoped_type_identifier":
+                parts.append(_text(names[-1]))
+            node = names[0]
+        else:
+            return ()
+    parts.append(_text(node))
+    return tuple(reversed(parts))
 
 
 def _declared_name(declaration: Node) -> tuple[str, ...]:

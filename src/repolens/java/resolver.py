@@ -9,7 +9,7 @@ hold several classes, so a lookup table maps every class to its file.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Set
 from dataclasses import dataclass
 
 from repolens.java.extractor import JavaFile, JavaImport
@@ -65,13 +65,10 @@ def resolve_import(imp: JavaImport, index: JavaIndex) -> tuple[str, ImportClass]
         parts = parts[:-1]  # the last part is a method or field, not a class
     name = ".".join(parts)
 
-    # 1. LOCAL: try the whole name first, then drop parts from the end. That
-    #    finds the file of a nested class. One part alone is never enough:
-    #    an import always names a package.
-    for length in range(len(parts), 1, -1):
-        module_id = index.types.get(".".join(parts[:length]))
-        if module_id is not None:
-            return module_id, ImportClass.LOCAL
+    # 1. LOCAL: the name, or the start of it, is a class of the repository.
+    module_id = _local_class(parts, index)
+    if module_id is not None:
+        return module_id, ImportClass.LOCAL
 
     package = _package_part(parts, names_a_package=imp.wildcard and not imp.static)
 
@@ -85,6 +82,20 @@ def resolve_import(imp: JavaImport, index: JavaIndex) -> tuple[str, ImportClass]
 
     # 4. EXTERNAL: everything else.
     return name, ImportClass.EXTERNAL
+
+
+def _local_class(parts: tuple[str, ...], index: JavaIndex) -> str | None:
+    """Return the module of the longest part of a full name that is a class, or None.
+
+    The whole name is tried first, then parts are dropped from the end. That
+    finds the file of a nested class. One part alone is never enough: a full
+    name always starts with a package.
+    """
+    for length in range(len(parts), 1, -1):
+        module_id = index.types.get(".".join(parts[:length]))
+        if module_id is not None:
+            return module_id
+    return None
 
 
 def _package_part(parts: tuple[str, ...], names_a_package: bool) -> str:
@@ -140,4 +151,28 @@ def resolve_uses(module: Module, file: JavaFile, index: JavaIndex) -> list[Edge]
                 edges.append(
                     Edge(module.id, target, EdgeKind.IMPORT, ImportClass.LOCAL, imp.evidence)
                 )
+    return edges
+
+
+def resolve_full_names(
+    module: Module, file: JavaFile, index: JavaIndex, known: Set[str]
+) -> list[Edge]:
+    """Return the edges for classes written with their full name (D108).
+
+        com.shop.Order o;       -> com.shop.Order
+        com.shop.Order.Line l;  -> com.shop.Order (Line is inside that file)
+        com.shop.Util.run();    -> com.shop.Util (run is a method)
+
+    known: the modules this file already has an edge to. They get no second
+    one, because the question is WHETHER a file depends on another. A name
+    that is no class of the repository gives nothing: without an import there
+    is no way to tell a class of a library from a field of a variable.
+    """
+    edges: list[Edge] = []
+    done = {module.id, *known}
+    for parts, evidence in file.full_names:  # in order of appearance: the first line is kept
+        target = _local_class(parts, index)
+        if target is not None and target not in done:
+            done.add(target)
+            edges.append(Edge(module.id, target, EdgeKind.QUALIFIED, ImportClass.LOCAL, evidence))
     return edges

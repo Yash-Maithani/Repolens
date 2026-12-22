@@ -20,7 +20,7 @@ from repolens.model import CycleViolation, LayerViolation
 DEFAULT_NAME = "repolens-baseline.json"
 VERSION = 1
 RULES = ("layers", "no_cycles")
-KINDS = ("import", "same_package")  # only resolved edges can break a rule
+KINDS = ("import", "same_package", "qualified")  # only resolved edges can break a rule
 
 Violation = LayerViolation | CycleViolation
 

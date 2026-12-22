@@ -392,7 +392,7 @@ Output of `repolens scan .`:
     }
   ],
   "observations": [],
-  "schema_version": 3,
+  "schema_version": 4,
   "violations": null
 }
 ```
