@@ -136,7 +136,7 @@ This writes `repolens-baseline.json`. From then on `check` fails only on new vio
 On GitHub, use the action. New violations then show on their line in the pull request:
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
 - uses: Yash-Maithani/Repolens@v0.1.0
   with:
     exclude: |
@@ -148,11 +148,11 @@ Other inputs: `path`, `config`, `baseline`, `python-version` and `report`. Pin t
 To keep the HTML report of each run, set `report` to a file name and upload that file. `if: ${{ !cancelled() }}` uploads it also when the check failed, which is when you want to read it. The report does not change the check result.
 
 ```yaml
-- uses: actions/checkout@v4
+- uses: actions/checkout@v7
 - uses: Yash-Maithani/Repolens@v0.1.0
   with:
     report: repolens-report.html
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v7
   if: ${{ !cancelled() }}
   with:
     name: repolens-report

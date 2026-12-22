@@ -91,11 +91,11 @@ jobs:
   repolens:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Yash-Maithani/Repolens@v0.1.0
         with:
           report: repolens-report.html
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: repolens-report
