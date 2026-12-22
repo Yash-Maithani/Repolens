@@ -136,7 +136,7 @@ def test_decode_error_goes_to_errors(tmp_path: Path) -> None:
 
 def test_many_imports_in_a_long_file_are_fast() -> None:
     # Phase 7: the whole file was split into lines again for every import, so
-    # Django took minutes. Now this takes well under a second; before, over 30.
+    # scanning Django took 31 seconds. Now this takes well under a second; before, over 30.
     source = "value = 1  # some text to make the line longer\n" * 20_000
     source += "".join(f"import module{number}\n" for number in range(500))
     start = time.perf_counter()

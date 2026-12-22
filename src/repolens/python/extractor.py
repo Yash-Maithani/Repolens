@@ -90,7 +90,7 @@ def extract_source(source: str, rel_path: str) -> ExtractResult:
 
     result = ExtractResult()
     # Split into lines once per file. ast.get_source_segment does it again on
-    # every call, which took minutes on projects with long files (D96).
+    # every call, which made up most of the time of a scan (D96).
     lines = _LINE_END.split(source)
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
