@@ -3,7 +3,9 @@ requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "repolens"
+# On PyPI, `repolens` is too similar to an existing project (PROGRESS.md D101).
+# The command and the import package are `repolens`.
+name = "repolens-check"
 dynamic = ["version"]
 description = "Local-first static architecture analysis for Python and Java projects."
 readme = "README.md"

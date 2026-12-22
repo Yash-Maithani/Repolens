@@ -12,10 +12,10 @@ The report of [Spring Petclinic](https://github.com/spring-projects/spring-petcl
 
 ## Quick start
 
-You need Python 3.10 or newer. RepoLens is not on PyPI yet, so install it from GitHub:
+You need Python 3.10 or newer. The package is `repolens-check`, and the command it installs is `repolens`:
 
 ```bash
-pip install git+https://github.com/Yash-Maithani/Repolens
+pip install repolens-check
 ```
 
 Then, in the folder of your project:
@@ -120,20 +120,17 @@ RepoLens was run on Flask, HTTPX, FastAPI, Django, Spring Petclinic, Apache Comm
 ## Known limitations
 
 - Only static imports count. `importlib.import_module("x")` is listed, but never breaks a rule. Other ways to load code, such as Spring wiring by name, are not seen.
-- **Java classes written with their full name in the code** (`com.shop.Order o;`, without an import) are not found. A forbidden dependency written that way passes the check.
 - Java: a dependency that the source never names, such as the type in the middle of `a.b().c()`, is not found.
 - Java: if a file declares a nested class, that name never points to a class of the same name in its package, not even in a place where Java would find the other one.
-- Python code is read with the Python that runs RepoLens. A file with newer syntax is listed as a `SyntaxError` and gives no dependencies, so run RepoLens with a Python version at least as new as the one your project uses. The line of a syntax error can also differ between versions.
+- Python code is read with the Python that runs RepoLens. A file with newer syntax is a `SyntaxError` and gives no dependencies. `check` warns about each such file, but cannot find the rules it breaks. So run RepoLens with a Python version at least as new as the one your project uses. The line of a syntax error can also differ between versions.
 - Python imports that only work because a tool or script changes `sys.path`, such as `from helpers import x` inside `tests/`, show as `external`.
-- Two pieces of Java syntax give a `SyntaxError`, and that file gives no dependencies: `import module ...;` (Java 25) and record patterns with a dotted name, `case Shape.Circle(var r)` (Java 21).
+- Two pieces of Java syntax give a `SyntaxError`, and that file gives no dependencies: `import module ...;` (Java 25) and record patterns with a dotted name, `case Shape.Circle(var r)` (Java 21). `check` warns about these files too.
 
 ## Roadmap
 
 Not promised, and in no fixed order:
 
-- Java classes written with their full name.
 - A setting for extra Python source roots, for tests and scripts.
-- Publishing on PyPI.
 
 RepoLens will stay without AI, without a cloud service or account, and will never run your code.
 
