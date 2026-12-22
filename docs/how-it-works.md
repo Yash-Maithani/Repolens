@@ -164,6 +164,8 @@ Example: five packages (test `test_layout_of_a_known_small_graph`).
 
 The second round changes nothing, so it stops (after at most four rounds in any case). When two nodes have the same barycenter, the sorted id decides, so the input order never matters. All averages are exact fractions (`fractions.Fraction`), never floats, so no rounding can differ between machines.
 
+Averages do not find every improvement. So at the end, each pair of neighbours in a row is compared as it stands and swapped: if the swap gives fewer crossings, it stays. Only the arrows of those two boxes have to be counted, because no other pair of arrows changes. Every swap that stays makes the total smaller, and the total cannot go below zero, so this always ends. In this example there is nothing to swap.
+
 **Step 4: coordinates.** Box widths come from the label length. Each row is centered, rows are 112 pixels apart, and every number is a whole pixel. Each arrow gets its own start and end point on the box, so arrowheads do not pile up, and is drawn as a smooth curve through its waypoints. Its number goes at the first spot along the curve that covers no box and no other label.
 
 ```text

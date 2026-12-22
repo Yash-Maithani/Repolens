@@ -26,7 +26,7 @@ Every requirement has a label:
 
 ## 4. Commands
 
-### Phases 1 to 6
+### Phases 1 to 7
 
 - [C] `repolens scan <path> [-o FILE] [--exclude PATTERN]... [--config FILE]`
   - Scans the project at `<path>` and writes the JSON output (section 8).
@@ -47,9 +47,9 @@ Every requirement has a label:
   - [C] `-o` is required: the report is never written to standard output.
   - [C] `--baseline FILE` without a config is bad input (exit 2): there are no rules to compare it with. Without `--baseline`, `repolens-baseline.json` in the scanned folder is used if it exists and a config is used.
 
-### Future
-
-- [F] `repolens init`
+- [A] `repolens init <path> [--exclude PATTERN]...`
+  - Writes a starter `repolens.yml` (section 7f) in the scanned folder. It never overwrites a file: if one exists, exit code 2, before the scan. A folder without Python or Java files is also exit code 2.
+- [A] `repolens --version` prints `repolens <version>`. The version is written only in `src/repolens/__init__.py`; the package metadata and the report read it from there.
 
 ### Exit codes
 
@@ -98,7 +98,7 @@ Every requirement has a label:
 
 [C] If the top-level name is a local module or package, the import can only be `local` or `unresolved`, never `stdlib`. This matches real Python, where a local package shadows the stdlib one. Example: with a local `logging/__init__.py` and no `logging/handlers.py`, `import logging.handlers` is `unresolved`.
 
-[C] The stdlib list is frozen in `src/repolens/python/stdlib_names.py`. It is the UNION of the stdlib top-level names for Python 3.10, 3.11, 3.12 and 3.13, so removed modules such as `distutils` and the PEP 594 modules still count as stdlib. `sys.stdlib_module_names` is never used at run time. A test asserts that `set(sys.stdlib_module_names)` is a subset of the frozen list, and CI runs it on every supported Python version.
+[C] The stdlib list is frozen in `src/repolens/python/stdlib_names.py`. It is the UNION of the stdlib top-level names for Python 3.10 to 3.13, and [A] also 3.14 and 3.15, so removed modules such as `distutils` and the PEP 594 modules still count as stdlib. `sys.stdlib_module_names` is never used at run time. A test asserts that `set(sys.stdlib_module_names)` is a subset of the frozen list, and CI runs it on every supported Python version.
 
 [C] Classification and resolution are separate steps.
 
@@ -131,6 +131,7 @@ Every requirement has a label:
 - [C] `language_roots.java` lists the source roots, sorted. A file's root is its folder without the package part (`src/main/java` in the example). Roots are information only; resolution does not use them.
 - [C] A file whose folder does not end with its package gives an Observation with reason `package does not match folder`. Its line and text are those of the package declaration.
 - [C] A file with a syntax error is a module, but gives no edges. It goes into `errors` as `SyntaxError` with the line of the first error. Other files can still import its classes.
+- [A] A null character in a file is read as a space. It is legal in Java strings and comments, but the parser takes it for the end of the file.
 - [C] Files are read as UTF-8. A file that is not valid UTF-8 is handled the same way, as `UnicodeDecodeError` with line null. A file that cannot be read at all is only listed in `errors` as `OSError`: without its package declaration it has no id.
 
 ### Imports
@@ -267,6 +268,7 @@ no_cycles: packages
 - [C] One box per package (Python or Java package, as in section 7c). Arrows are the counted dependencies between packages, labelled with their number. A package name that appears in two languages gets the language in its label. The package `.` is shown as "(top level)". A box is as wide as its label is estimated to be (7.5 pixels a character at 12 pixels, twice that for a wide character), up to 240 pixels; longer names keep their end. A label estimated wider than the room inside its box gets `textLength` with `lengthAdjust="spacingAndGlyphs"`, so no font draws it past the box.
 - [C] The layout is computed in Python, not in the browser: loops (strongly connected components) are collapsed first, rows come from the longest path, and the order inside a row from the barycenter of the neighbours, with the sorted ids as tie-breaker. The SVG is written into the page.
 - [C] Longest path puts packages that depend on nothing in the bottom row, so arrows point down. An arrow that skips rows passes a waypoint in each row it crosses and goes around the boxes there. Ordering runs at most four rounds (down, then up) and stops when nothing moves. Members of one loop stay next to each other. Averages are exact fractions and coordinates are integers.
+- [A] After the ordering, two neighbouring boxes (or loops) in a row change places if that gives strictly fewer crossings with the rows above and below, until no such swap is left.
 - [C] With a config, the rows are the layers of `repolens.yml`. In the order of the file, then a row "not in a layer"; a layer without modules has no row. A package with modules in two layers gets one box per layer, named `package [layer]`.
 - [C] Arrows in a loop use the critical colour and arrows with a violation the warning colour, with a legend. Never colour alone: arrows with a violation are dashed and arrows in a loop have "(cycle)" in their label. An arrow is in a loop if its two packages are different and in the same loop between packages. An arrow has a violation if any of its dependencies is in a violation, new or known. An arrow that is both is red and dashed.
 - [C] Each label goes at the first of several spots along its arrow that covers no box and no label placed before it, or at the middle if none is free. Labels of loop arrows are placed first, then violations, then the rest.
@@ -283,6 +285,19 @@ no_cycles: packages
 ### GitHub Action
 
 - [C] The `report` input runs a separate step after `Check`, with the same `path`, `config`, `baseline` and `exclude`. It also runs when the check failed, because then the report is most useful (`!cancelled()`). The `Check` step is unchanged. If the report cannot be written, the report step fails the job.
+
+## 7f. Starter rules file
+
+- [A] `repolens init` writes a valid `repolens.yml` with `version: 1` and `no_cycles: packages`. Comments explain layers and `may_use`.
+- [A] The packages it finds are listed as layers, commented out: only the owner of a project knows which package may use which. With the `# ` removed they are a valid config.
+- [A] Per language, the listed packages are the first level where the packages differ. `com.shop.web` and `com.shop.data` give `com.shop.web.*` and `com.shop.data.*`; `app` and `tests` give `app.*` and `tests.*`. A layer is named after the last part of its package, or the full name if that is taken.
+- [A] The same files give a byte-identical starter file.
+
+## 7g. Release
+
+- [A] `.github/workflows/release.yml` runs only when a GitHub release is published. It builds the sdist and the wheel, runs `twine check`, stops if the tag is not `v` plus the version, and uploads to PyPI with Trusted Publishing: no password and no token. Only the upload job, in the environment `pypi`, has `id-token: write`.
+- [A] CI builds the package the same way on every push and uses the installed wheel from outside the checkout.
+- [A] `action.yml` has the Marketplace branding icon `layers` and colour `blue`.
 
 ## 8. JSON output v3
 
@@ -394,7 +409,7 @@ Keys appear in alphabetical order because of `sort_keys=True`.
 | 4 | YAML layers and architecture rules | [C] |
 | 5 | `check` command, baseline with fingerprints (rule + source + target + edge kind, never line numbers), GitHub Action | [C] |
 | 6 | Self-contained HTML report | [C] |
-| 7 | Real-world testing (including TraceX), documentation, release | [F] |
+| 7 | Real-world testing (including TraceX), documentation, release preparation | [A] |
 
 ## 10. Phase 1 acceptance criteria
 
@@ -483,9 +498,22 @@ Keys appear in alphabetical order because of `sort_keys=True`.
 - Layout (`tests/test_layout.py`): a known small graph gives the expected rows and order; the same graph gives the same coordinates every time, in any input order; an arrow that skips a row goes around the box in it; labels cover no box and no other label.
 - Action (`tests/test_action.py`): the `report` input writes the file, run locally as in Phase 5, and the `Check` step does not change. [C] The CI job `package` installs RepoLens with `pip install .` in a clean environment and writes a report from outside the checkout.
 
+## 10g. Phase 7 acceptance criteria
+
+[A] Phase 7 is done when `pytest -q` and CI pass on all jobs, and:
+
+- `docs/real-world-results.md` has the numbers, the audit and the limitations for every project of the corpus.
+- Every RepoLens bug found has a test that failed before its fix (`tests/test_java_parser.py`, `tests/test_stdlib_names.py`, `tests/test_extractor.py`).
+- Init and version (`tests/test_init.py`): the file works as it is and with its layers uncommented; it is never overwritten; unusual names stay valid YAML.
+- Layout (`tests/test_layout.py`): no swap of two neighbours would remove a crossing; loops stay together.
+- Release (`tests/test_workflows.py`, `tests/test_docs.py`): the release workflow runs only for a published release and uses no token; the rules files in the documents are valid.
+
 ## 11. Open questions
 
-None open. All earlier questions were answered by the owner and are logged in PROGRESS.md (D7 to D19, D32 to D38, D64).
+- The name on PyPI (PROGRESS.md D101).
+- Java classes written with their full name: they hid 2 violations in a real project (docs/real-world-results.md). Should a later phase find them?
+
+All earlier questions were answered by the owner and are logged in PROGRESS.md (D7 to D19, D32 to D38, D64).
 
 ## 12. Known limitations
 
@@ -494,3 +522,6 @@ None open. All earlier questions were answered by the owner and are logged in PR
 - [C] `import module java.base;` (Java 25) is not known to the pinned grammar. It is reported as a `SyntaxError`, so that file gives no edges.
 - [C] The same happens with a record pattern that has a dotted name, such as `case Shape.Circle(var r)` (Java 21).
 - [C] A Java dependency that the source never names is not found, for example the type of `a.b()` in `a.b().c()`.
+- [A] Python files are parsed with the Python that runs RepoLens. A file with syntax that is newer than that Python is a `SyntaxError` and gives no edges, so its edges can differ between Python versions.
+- [A] Python imports that need a folder that is added to `sys.path` at run time (by pytest, a script or a tool) are `external`.
+- [A] Because a declared class counts for the whole file (section 7b), a class that implements `Builder` of its package and also declares a nested `Builder` has no edge to the first one.
